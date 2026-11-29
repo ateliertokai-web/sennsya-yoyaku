@@ -1245,6 +1245,7 @@ const FIRST_TXT = 'ホーム画面に追加すると、アプリのようにす�
 async function firstGuide() {
   const t = txt('はじめて', FIRST_TXT);
   if (!t || isStandalone() || load('wash_first_seen', false) || !$('dlg').hidden) return;
+  if (!isIOS && !matchMedia('(pointer: coarse)').matches) return; // パソコンでは出さない(ホーム画面に追加するのはスマホ・タブレット)
   save('wash_first_seen', true); // 一度出したら次からは出さない(すぐ閉じてもよいように)
   const steps = isIOS ? IOS_STEPS() : ANDROID_STEPS();
   const btns = (installEv ? [{ label: T('first.install'), value: 'install' }] : []).concat([{ label: T('app.close'), cls: installEv ? 'ghost' : 'cta', value: 'close' }]);

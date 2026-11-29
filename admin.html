@@ -294,6 +294,8 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 .clr input,.clg-h input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--ink)}
 .clr,.clg-h{color:var(--ink);font-weight:500}.clr b{font-weight:700}
 .clr small{color:var(--sub);font-weight:400}
+.pv-poledit{cursor:pointer;outline:1.5px dashed #b8954a;outline-offset:2px;border-radius:6px}.pv-poledit:hover{background:#fffaf0}
+.polrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--soft)}
 .polcard{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 .polcard b{display:block;font-size:15px}.polcard .note{display:block;margin-top:2px}
 .poled{position:fixed;inset:0;z-index:50;overflow:auto;background:rgba(20,20,22,.5);padding:20px 12px}
@@ -483,7 +485,6 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
   <div id="t-wait" class="pane" hidden>
     <p class="note hint" style="margin-top:0">登録が早い順です。「通知中」は空き枠を確保して案内メールを送った状態で、保留時間を過ぎると次の方へ移ります。</p>
-    <div class="warn" id="siteWarn" hidden>「設定」タブの「サイトURL」が空欄です。キャンセル待ちの案内メールに確定用のリンクが入りません。お客様画面のURLを入れて保存してください。</div>
     <div id="waitList"></div>
   </div>
 
@@ -593,7 +594,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js"></script>
-<script src="manual.js?v=20261127-2"></script>
+<script src="manual.js?v=20261129-1"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
@@ -860,7 +861,7 @@ function fieldsCard(g) {
     return `<div><label for="k-${esc(f[0])}">${esc(f[0])}${s.d ? ' <span class="note">' + esc(s.d) + '</span>' : ''}</label><input id="k-${esc(f[0])}" type="${f[1]}" ${f[1] === 'number' ? 'inputmode="numeric" min="0"' : ''} data-k="${esc(f[0])}" value="${esc(val)}"></div>`;
   }).join('') + '</div></section>';
 }
-function dot() { const n = G.need.filter(m => !G.confirmed.includes(m)).length; $('holDot').hidden = !n; $('siteWarn').hidden = true; /* 案内メールにはリンクを入れないので、サイトURLは不要 */ }
+function dot() { const n = G.need.filter(m => !G.confirmed.includes(m)).length; $('holDot').hidden = !n; }
 function drawSet() {
   $('setList').innerHTML = GROUPS.slice(1).map(fieldsCard).join('');
   $('setList').querySelectorAll('[data-k]').forEach(e => e.oninput = () => { sv(e.dataset.k).v = e.value; dirty = true; });
@@ -1264,7 +1265,7 @@ const PV_RENDER = {
   slots: () => pvTop() + `<div class="pv-body"><div class="pv-row" style="width:max-content;min-height:32px">‹ ${u('slot.back')}</div><h2>11月20日(金)</h2><p class="pv-lead">${u('slot.sub')}</p><div class="pv-card"><b style="font-size:12px">${u('slot.hint')}</b></div><p class="pv-note" style="font-weight:600">${u('slot.am')} <small>${uFill('slot.open', { '数': 3 })}</small></p><div class="pv-tiles"><i>10:00</i><i>10:45</i><i style="color:#aaa">11:30<br><small>${u('slot.booked')}</small></i></div><p class="pv-note" style="font-weight:600">${u('slot.pm')}</p><div class="pv-btn">${u('slot.reserve')}</div></div>`,
   lookup: () => pvTop() + `<div class="pv-body"><div class="pv-row" style="width:max-content;min-height:32px">‹ ${u('app.back')}</div>${u('look.title', 'h2')}<div class="pv-card"><div class="pv-note" style="margin:0">${u('look.email')}</div><div class="pv-note" style="margin:8px 0 0">${u('look.plate')}</div></div><div class="pv-btn">${u('look.go')}</div><p class="pv-note" style="font-weight:600;margin-top:14px">${u('look.res')}</p><div class="pv-card">11月20日(金) 10:00〜10:45<br><small>NX / ${u('look.no')} 123456</small><div class="pv-btn red" style="margin-top:8px">${u('look.cancelBtn')}</div></div><p class="pv-note" style="font-weight:600">${u('look.waits')}</p><div class="pv-card"><small>${u('look.waitNormal')}</small><div class="pv-btn ghost" style="margin-top:8px">${u('look.waitStopBtn')}</div></div></div>`,
   info: () => pvTop() + `<div class="pv-body"><div class="pv-row" style="width:max-content;min-height:32px">‹ ${u('app.back')}</div>${u('info.title', 'h2')}<div class="pv-card"><div class="pv-note" style="margin:0 0 6px">${u('info.model')}</div><div class="pv-tiles"><i>UX</i><i class="on">NX</i><i>RX</i><i>IS</i></div><div class="pv-note" style="margin:10px 0 0">${u('info.plate')}</div></div>${ed('洗車時間', 'p', 'pv-note')}<p class="pv-note" style="font-weight:600;margin-top:14px">${u('info.staff')}</p><p class="pv-note" style="font-weight:600;margin-top:14px">${u('info.contact')}</p><div class="pv-card">山田 太郎 ${u('app.sama')}<br><small style="color:#888">090-1234-5678 ・ yamada@example.com</small></div>${ed('お車の情報', 'p', 'pv-note')}${ed('同意', 'p', 'pv-note')}<p class="pv-link" style="text-align:center">${u('policy.link')}</p><div class="pv-btn">${u('info.next')}</div></div>`,
-  policy: () => pvHome(`<div class="pv-dim"><div class="pv-dlg" style="max-height:100%;overflow:auto">${u('policy.title', 'h4')}${sv('文_プライバシーポリシー') ? ed('プライバシーポリシー', 'div', 'pv-pol') : '<p class="pv-note">サーバー(Code.gs)の更新が必要です。</p>'}<p class="pv-note"><small>(「■」で始まる行が見出しになります)</small></p><div class="pv-btn">${u('app.close')}</div></div></div>`),
+  policy: () => pvHome(`<div class="pv-dim"><div class="pv-dlg" style="max-height:100%;overflow:auto">${u('policy.title', 'h4')}${sv('文_プライバシーポリシー') ? `<div class="pv-pol pv-poledit" data-poled role="button" tabindex="0" title="押すと全文の編集画面が開きます">${esc(sv('文_プライバシーポリシー').v)}</div>` : '<p class="pv-note">サーバー(Code.gs)の更新が必要です。</p>'}<p class="pv-note"><small>(本文を押すと、全文の編集画面が開きます)</small></p><div class="pv-btn">${u('app.close')}</div></div></div>`),
   wait: () => pvTop() + `<div class="pv-body"><div class="pv-row" style="width:max-content;min-height:32px">‹ ${u('app.back')}</div>${u('wait.title', 'h2')}${ed('キャンセル待ち', 'p', 'pv-lead')}${sv('文_待ち期限案内') ? `<div class="pv-rule">${ed('待ち期限案内', 'p')}${pvRules()}</div>` : ''}<p class="pv-note" style="font-weight:600;margin-top:14px">${u('wait.mode')}</p><div class="pv-tiles" style="grid-template-columns:1fr 1fr"><i class="on">${u('wait.modeDates')}</i><i>${u('wait.modeWd')}</i></div><p class="pv-note" style="font-weight:600;margin-top:14px">${u('wait.dates')}</p></div>`,
   done: () => pvTop() + `<div class="pv-body" style="text-align:center"><div style="width:46px;height:46px;margin:16px auto 10px;border-radius:50%;background:#1d1d1f;color:#d6b46a;display:grid;place-items:center">✓</div>${u('done.title', 'h2')}<p class="pv-note">${u('done.no')}</p><div style="font-size:30px;font-weight:600;letter-spacing:.14em">123456</div><div class="pv-card" style="text-align:left">${u('done.when')} 11月20日(金) 10:00〜10:45<br>${u('done.car')} NX<br>${u('done.staff')} 中村</div><div style="text-align:left">${ed('完了', 'p', 'pv-note')}</div><div class="pv-btn">${u('app.toTop')}</div></div>`,
   offer: () => pvHome(`<div class="pv-dim"><div class="pv-dlg">${u('hold.title', 'h4')}${ed('空き案内', 'p')}${pvWhen}<div class="pv-limit">${ed('空き案内期限', 'p')}</div><div class="pv-btn">${u('hold.yes')}</div><div class="pv-btn ghost">${u('hold.no')}</div></div></div>`),
@@ -1290,6 +1291,7 @@ function drawPreview() {
     el.onkeydown = ev => { if (ev.key === 'Enter' && (el.dataset.u || el.dataset.k === '文_予約ボタン')) ev.preventDefault(); };
     if (el.dataset.u) el.onblur = () => { if (!el.innerText.trim()) el.textContent = uiGet(el.dataset.u); };
   });
+  $('pvScreen').querySelectorAll('[data-poled]').forEach(e => { e.onclick = openPolEd; e.onkeydown = ev => { if (ev.key === 'Enter') openPolEd(); }; });
   pvSide(null, eds.length);
 }
 /** 右側の説明: 選んだ文字の名前・空欄のときの扱い・差し込み項目 */
@@ -1335,7 +1337,8 @@ function drawTxtList() {
     if (r[1] !== grp) { grp = r[1]; h += `<p class="txg">${esc(grp)}</p>`; }
     const isSet = r[0].indexOf('文_') === 0, v = val(r), id = 'tx-' + r[0].replace(/[^\w]/g, '_') + (isSet ? '_' + encodeURIComponent(r[0]).replace(/%/g, '') : '');
     const long = isSet || r[3].length > 34 || v.length > 34;
-    const field = long ? `<textarea id="${id}" ${isSet ? `data-x="${esc(r[0])}"` : `data-tu="${esc(r[0])}"`} placeholder="${esc(isSet ? '' : r[3])}" ${r[0] === '文_トップご案内' ? 'style="min-height:150px"' : r[0] === '文_プライバシーポリシー' ? 'style="min-height:520px"' : 'style="min-height:64px"'}>${esc(v)}</textarea>`
+    const field = r[0] === '文_プライバシーポリシー' ? `<div class="polrow"><span class="note">${esc(String(v).split('\n')[0].slice(0, 60))}… (${String(v).length.toLocaleString()}文字)</span><button type="button" class="btn sm" data-poled>全文を編集する</button></div>`
+      : long ? `<textarea id="${id}" ${isSet ? `data-x="${esc(r[0])}"` : `data-tu="${esc(r[0])}"`} placeholder="${esc(isSet ? '' : r[3])}" ${r[0] === '文_トップご案内' ? 'style="min-height:150px"' : r[0] === '文_プライバシーポリシー' ? 'style="min-height:520px"' : 'style="min-height:64px"'}>${esc(v)}</textarea>`
       : `<input type="text" id="${id}" data-tu="${esc(r[0])}" placeholder="${esc(r[3])}" value="${esc(v)}">`;
     const d = isSet ? ((sv(r[0]) || {}).d || '') : '';
     h += `<div class="txr"><label for="${id}"><span>${esc(r[2])}</span>${changed(r) ? '<span class="ch">変更あり</span>' : ''}</label>${field}`
@@ -1343,6 +1346,7 @@ function drawTxtList() {
   });
   if (!on) h = '<p class="warn" style="margin:12px 0">ボタンや見出しなど、すべての文字を書き換えるには、サーバー(Code.gs)の更新が必要です。いまは長い文章だけ書き換えられます。</p>' + h;
   $('txtList').innerHTML = h || '<p class="note" style="margin:12px 0">見つかりませんでした。</p>';
+  $('txtList').querySelectorAll('[data-poled]').forEach(b => b.onclick = openPolEd);
   $('txtList').querySelectorAll('[data-x]').forEach(e => e.oninput = () => { sv(e.dataset.x).v = e.value; dirty = true; });
   $('txtList').querySelectorAll('[data-tu]').forEach(e => e.oninput = () => { uiSet(e.dataset.tu, e.value); });
   $('txtList').querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { uiSet(b.dataset.tr, ''); drawTxtList(); });
