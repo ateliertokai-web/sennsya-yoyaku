@@ -237,6 +237,9 @@ body.desk .dnav,body.desk #print{display:none}
 .dslots button.on{background:var(--ink);color:#fff}
 .dslots button:disabled{color:#c2c1bc;text-decoration:line-through}
 .dnote{font-size:12.5px;color:var(--sub)}
+.fhold{margin:8px 0 0;padding:9px 12px;border-radius:10px;background:#fdf1dd;color:#7a4a00;font-size:13px;line-height:1.6}
+.fhold b{font-variant-numeric:tabular-nums}
+.fhold.out{background:#fbe6e2;color:#a8331f}
 @media print{#deskView,#dForm,.dsheet-bg,.vtabs{display:none!important}}
 </style>
 </head>
@@ -279,7 +282,7 @@ body.desk .dnav,body.desk #print{display:none}
       <div class="mgrid" id="mGrid"></div>
       <div class="mtip" id="mTip" hidden></div>
       <p class="mfree" id="mFree" hidden></p>
-      <p class="dnote" style="margin:8px 2px 0">数字は「予約数 / 受けられる数」(普通車で数えた目安。大型車は1台で枠を多く使います)。過ぎた日は予約数だけ。日にちを押すと、その日の予約が下に出ます。</p>
+      <p class="dnote" style="margin:8px 2px 0">数字は「予約数 / 受けられる数」(普通車で数えた目安。大型車は1台で枠を多く使います)。過ぎた日は予約数だけ。<b>日にちを押すと空き時間が出て、時間を選ぶとその枠を10分間押さえたまま予約を入れられます</b>(その日の予約は下に並びます)。</p>
     </div>
     <div class="dcard">
       <label for="dQ">予約を探す(お名前・電話番号・ナンバー・予約番号)</label>
@@ -296,6 +299,7 @@ body.desk .dnav,body.desk #print{display:none}
   <div id="fCar"><label for="fModel">車種</label><select id="fModel"></select></div>
   <label for="fDate">日付</label><input type="date" id="fDate">
   <label>開始時間</label><div class="dslots" id="fSlots"><span class="dnote">日付を選ぶと空き時間が出ます</span></div>
+  <p class="fhold" id="fHold" hidden></p>
   <div id="fCust">
     <div class="lsearch" id="fLedger" hidden>
       <label for="fLq" style="margin-top:0">顧客台帳から探す <span class="dnote">(ナンバーの下4けたまでの数字、または名字・法人名のフリガナ)</span></label>
@@ -741,7 +745,8 @@ async function drawMonth(ym) {
   $('mGrid').querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
     mSel = b.dataset.md; $('mGrid').querySelectorAll('.mday').forEach(x => x.classList.toggle('sel', x === b)); mFreeShow(mSel); $('mTip').hidden = true;
     $('dQ').value = ''; $('dFrom').value = mSel; $('dTo').value = mSel;
-    deskList().then(() => $('dList').scrollIntoView({ behavior: 'smooth', block: 'start' })).catch(e => alert(e.message));
+    deskList().catch(e => alert(e.message));
+    const v = mDays[mSel] || {}; if (mSel >= D.today && !v.closed) openForm(null, mSel); // その日の空き時間から選んで、そのまま入力
   });
 }
 const shiftMonth = n => { const a = mYm.split('-').map(Number), t = new Date(a[0], a[1] - 1 + n, 1); drawMonth(t.getFullYear() + '-' + pad(t.getMonth() + 1)); };
@@ -782,8 +787,8 @@ let fMode = null, fPick = null;
 /* 顧客台帳(移行期間だけ): 探して入れる・修正する(ledger.js) */
 LedgerUI({ q: 'fLq', go: 'fLgo', res: 'fLres', call: dcall, search: 'deskLedger', edit: 'deskLedgerEdit', esc, noteCls: 'dnote', staffSel: 'fStaff',
   fill: x => { $('fName').value = x.label; $('fPlate').value = x.plate || ''; if (x.phone) $('fPhone').value = x.phone; if (x.model && [...$('fModel').options].some(o => o.value === x.model)) $('fModel').value = x.model; } });
-function openForm(chg) {
-  fMode = chg || null; fPick = null;
+function openForm(chg, date) {
+  holdRelease(); fMode = chg || null; fPick = null;
   $('fTitle').textContent = chg ? '日時を変更する' : '電話の予約を入れる';
   $('fNote').textContent = chg ? `${chg.name} 様 ・ ${chg.model} ・ ${chg.plate}(いま: ${dJa2(chg.date)} ${chg.start}〜)。${chg.email ? 'お客様に変更のお知らせメールが届きます。' : ''}` : 'お客様に、車種・ご希望の日時・お名前・電話番号・ナンバーを伺って入れてください。';
   $('fCust').hidden = !!chg; $('fCar').hidden = !!chg;
@@ -792,13 +797,25 @@ function openForm(chg) {
   $('fStaff').innerHTML = '<option value="">(指定なし)</option>' + st.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
   if (!chg) ['fName', 'fPhone', 'fPlate', 'fMail', 'fMemo', 'fLq'].forEach(id => $(id).value = '');
   $('fLedger').hidden = !!chg || !D.ledger; $('fLres').innerHTML = '';
-  $('fDate').min = D.today; $('fDate').value = chg ? chg.date : '';
+  $('fDate').min = D.today; $('fDate').value = chg ? chg.date : (date || '');
   $('fGo').textContent = chg ? 'この日時に変更する' : 'この内容で入れる';
   $('fSlots').innerHTML = '<span class="dnote">日付を選ぶと空き時間が出ます</span>';
   $('dBg').hidden = false; $('dForm').hidden = false; $('dForm').scrollTop = 0;
-  if (chg) loadSlots();
+  if (chg || date) loadSlots();
 }
-function closeForm() { $('dBg').hidden = true; $('dForm').hidden = true; }
+function closeForm() { holdRelease(); $('dBg').hidden = true; $('dForm').hidden = true; }
+/* 仮押さえ: 時間を選んだら、その枠を10分間押さえる(押した順。その間ほかのスタッフ・お客様は選べない) */
+let fHold = null, fHoldTimer = null;
+function holdShow() {
+  clearInterval(fHoldTimer); const el = $('fHold'); if (!fHold) { el.hidden = true; return; }
+  const tick = () => {
+    const left = Math.round((fHold.endAt - Date.now()) / 1000); // 押した時から数える(スマホの時計がずれていても正しく出るように)
+    if (left <= 0) { clearInterval(fHoldTimer); el.className = 'fhold out'; el.innerHTML = '仮押さえの時間(10分)が過ぎました。もう一度、時間を選んでください。'; fHold = null; fPick = null; loadSlots(); return; }
+    el.className = 'fhold'; el.innerHTML = `<b>${esc(fHold.start)}〜</b> を仮押さえ中です(あと <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>)。この間、ほかのスタッフやお客様はこの時間を選べません。`;
+  };
+  el.hidden = false; tick(); fHoldTimer = setInterval(tick, 1000);
+}
+function holdRelease() { if (fHold) { const t = fHold.token; fHold = null; api({ action: 'deskHoldRelease', token: t }).catch(() => {}); } clearInterval(fHoldTimer); $('fHold').hidden = true; }
 $('dAdd').onclick = () => openForm(null);
 $('fClose').onclick = closeForm; $('dBg').onclick = closeForm;
 async function loadSlots() {
@@ -810,10 +827,18 @@ async function loadSlots() {
     if (r.closed) { $('fSlots').innerHTML = '<span class="dnote">休業日です</span>'; return; }
     $('fSlots').innerHTML = r.all.length ? r.all.map(x => `<button type="button" data-s="${x.s}" ${x.ok ? '' : 'disabled'}>${x.s}</button>`).join('') : '<span class="dnote">受付できる時間がありません</span>';
     if (r.all.length && !r.all.some(x => x.ok)) $('fSlots').insertAdjacentHTML('beforeend', '<p class="dnote" style="width:100%;margin:6px 0 0">この日は満席です。</p>');
-    $('fSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { fPick = b.dataset.s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+    $('fSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
+      if (fMode) { fPick = b.dataset.s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+      if (fHold && fHold.start === b.dataset.s && fHold.date === d) return;
+      try {
+        const h = await dcall('deskHold', { date: d, start: b.dataset.s, large: !!large, prev: fHold ? fHold.token : '' });
+        fHold = Object.assign(h, { endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); fPick = h.start; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); holdShow();
+        if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
+      } catch (e) { fHold = null; alert(e.message.replace(/^パスワード:/, '')); loadSlots(); }
+    });
   } catch (e) { $('fSlots').innerHTML = '<span class="dnote">' + esc(e.message) + '</span>'; }
 }
-$('fDate').onchange = loadSlots; $('fModel').onchange = loadSlots;
+$('fDate').onchange = () => { holdRelease(); loadSlots(); }; $('fModel').onchange = () => { holdRelease(); loadSlots(); };
 $('fGo').onclick = async () => {
   if (!fPick) return alert('開始時間を選んでください');
   if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim() || !$('fPhone').value.trim())) return alert('お名前・電話番号・車両ナンバーを入れてください');
@@ -821,7 +846,7 @@ $('fGo').onclick = async () => {
     try {
       if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force});
       const sv0 = $('fStaff').value, st = sv0 === '' ? null : D.staff[+sv0];
-      return await dcall('deskReserve', { date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
+      return await dcall('deskReserve', { holdToken: fHold ? fHold.token : '', date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
     } catch (e) {
       const m = e.message.replace(/^MONTH:/, '');
       if (!force && /前のご予約を取り消して/.test(m) && confirm(m)) return send(true); // 同じお車の予約は入れ替え
@@ -832,7 +857,7 @@ $('fGo').onclick = async () => {
   $('fGo').disabled = true;
   try {
     const r = await send(false); if (!r) return;
-    closeForm();
+    fHold = null; closeForm();
     alert((fMode ? '日時を変更しました' : '予約を入れました。\n予約番号: ' + r.no + '\nお客様に予約番号をお伝えください。') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
     await deskList(); drawMonth();
   } catch (e) { alert(e.message.replace(/^パスワード:/, '')); }
