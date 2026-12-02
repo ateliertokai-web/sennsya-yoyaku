@@ -194,6 +194,13 @@ body.desk .dnav,body.desk #print{display:none}
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0 8px}
 .mhead>div{text-align:center}.mhead b{display:block;font-size:16px}.mhead span{font-size:12.5px;color:var(--sub)}
 .mnav{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;font-weight:700;color:var(--ink);cursor:pointer}
+.mtip{position:fixed;z-index:30;max-width:260px;padding:8px 12px;border-radius:10px;background:var(--ink);color:#fff;font-size:12.5px;line-height:1.6;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.mtip b{display:block;font-size:13px}
+.mfree{margin:10px 2px 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px;line-height:1.7}
+.lsearch{margin-top:14px;padding:12px;border-radius:12px;background:#f6f1e6}
+.lsearch .row{display:flex;gap:8px}.lsearch input{flex:1}
+.lres button{display:block;width:100%;margin-top:6px;padding:9px 12px;border:0;border-radius:10px;background:#fff;text-align:left;font:inherit;font-size:13.5px;line-height:1.5;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.lres button small{color:var(--sub)}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .mgrid .wd{padding:2px 0;text-align:center;font-size:11px;font-weight:600;color:var(--sub)}
 .mgrid .wd.sun{color:#c0503c}.mgrid .wd.sat{color:#4a72b0}
@@ -270,6 +277,8 @@ body.desk .dnav,body.desk #print{display:none}
     <div class="dcard mcard" id="mCard">
       <div class="mhead"><button type="button" class="mnav" id="mPrev" aria-label="前の月">‹</button><div><b id="mLabel"></b><span id="mTotal"></span></div><button type="button" class="mnav" id="mNext" aria-label="次の月">›</button></div>
       <div class="mgrid" id="mGrid"></div>
+      <div class="mtip" id="mTip" hidden></div>
+      <p class="mfree" id="mFree" hidden></p>
       <p class="dnote" style="margin:8px 2px 0">数字は「予約数 / 受けられる数」(普通車で数えた目安。大型車は1台で枠を多く使います)。過ぎた日は予約数だけ。日にちを押すと、その日の予約が下に出ます。</p>
     </div>
     <div class="dcard">
@@ -288,6 +297,11 @@ body.desk .dnav,body.desk #print{display:none}
   <label for="fDate">日付</label><input type="date" id="fDate">
   <label>開始時間</label><div class="dslots" id="fSlots"><span class="dnote">日付を選ぶと空き時間が出ます</span></div>
   <div id="fCust">
+    <div class="lsearch" id="fLedger" hidden>
+      <label for="fLq" style="margin-top:0">顧客台帳から探す <span class="dnote">(ナンバーの下4けたまでの数字、または名字のフリガナ)</span></label>
+      <div class="row"><input type="search" id="fLq" placeholder="例: 1234 / ヤマダ" autocomplete="off" enterkeyhint="search"><button type="button" class="dbtn" id="fLgo">探す</button></div>
+      <div class="lres" id="fLres"></div>
+    </div>
     <div class="dgrid2"><div><label for="fName">お名前</label><input type="text" id="fName" autocomplete="off"></div><div><label for="fPhone">電話番号</label><input type="tel" id="fPhone" autocomplete="off"></div></div>
     <label for="fPlate">車両ナンバー</label><input type="text" id="fPlate" placeholder="鹿児島 330 あ 12-34" autocomplete="off">
     <label for="fMail">メールアドレス <span class="dnote">(任意。入れると確認メールが届きます)</span></label><input type="email" id="fMail" autocomplete="off">
@@ -696,7 +710,7 @@ let D = null, DLIST = [];
 const dJa2 = d => { const a = d.split('-'); return (+a[1]) + '/' + (+a[2]) + '(' + WD[new Date(+a[0], a[1] - 1, +a[2]).getDay()] + ')'; };
 const dcall = (action, data) => waiting(api(Object.assign({ action }, data || {})));
 /* 月の予約状況(日ごとの 予約数 / 受けられる数) */
-let mYm = '', mSel = '';
+let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {};
 async function drawMonth(ym) {
   mYm = ym || mYm || D.today.slice(0, 7);
   const a = mYm.split('-').map(Number);
@@ -715,8 +729,16 @@ async function drawMonth(ym) {
     h += `<button type="button" class="mday ${cls} ${ds < D.today ? 'past' : ''} ${ds === D.today ? 'today' : ''} ${ds === mSel ? 'sel' : ''}" data-md="${ds}" aria-label="${dJa2(ds)} ${v.closed ? '休業日' : '予約' + v.n + '件 / ' + v.cap + '件'}"><b>${i}</b><small>${v.closed ? '休' + (v.n ? ' ' + v.n + '件' : '') : ds < D.today ? v.n + '件' : v.n + '/' + v.cap}</small></button>`;
   }
   $('mGrid').innerHTML = h;
+  mDays = d.days;
+  const freeText = ds => { const v = mDays[ds] || {}; if (v.closed) return '休業日'; if (ds < D.today) return '過ぎた日'; const f = v.free || []; return f.length ? '空き(普通車): ' + (f.length > 14 ? f.slice(0, 14).join('・') + ' ほか' + (f.length - 14) + '件' : f.join('・')) : '空きはありません(満席)'; };
+  $('mGrid').querySelectorAll('[data-md]').forEach(b => {
+    b.onmouseenter = () => { if (!matchMedia('(hover: hover)').matches) return; const r = b.getBoundingClientRect(), t = $('mTip'); t.innerHTML = '<b>' + dJa2(b.dataset.md) + '</b>' + esc(freeText(b.dataset.md)); t.hidden = false; t.style.left = Math.min(innerWidth - 270, Math.max(8, r.left)) + 'px'; t.style.top = (r.bottom + 6) + 'px'; };
+    b.onmouseleave = () => { $('mTip').hidden = true; };
+  });
+  mFreeShow = ds => { $('mFree').hidden = !ds; if (ds) $('mFree').innerHTML = '<b>' + esc(dJa2(ds)) + '</b> ' + esc(freeText(ds)); };
+  mFreeShow(mSel && mSel.slice(0, 7) === mYm ? mSel : '');
   $('mGrid').querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
-    mSel = b.dataset.md; $('mGrid').querySelectorAll('.mday').forEach(x => x.classList.toggle('sel', x === b));
+    mSel = b.dataset.md; $('mGrid').querySelectorAll('.mday').forEach(x => x.classList.toggle('sel', x === b)); mFreeShow(mSel); $('mTip').hidden = true;
     $('dQ').value = ''; $('dFrom').value = mSel; $('dTo').value = mSel;
     deskList().then(() => $('dList').scrollIntoView({ behavior: 'smooth', block: 'start' })).catch(e => alert(e.message));
   });
@@ -756,6 +778,25 @@ $('dGo').onclick = () => {
 $('dQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('dGo').click(); });
 $('dFrom').onchange = $('dTo').onchange = () => deskList().catch(e => alert(e.message));
 let fMode = null, fPick = null;
+/* 顧客台帳(移行期間だけ): ナンバーの数字かフリガナで探して、お名前・ナンバーなどを入れる */
+async function ledgerSearch() {
+  const q = $('fLq').value.trim(); if (!q) return;
+  $('fLres').innerHTML = '<p class="dnote">探しています…</p>';
+  try {
+    const r = await dcall('deskLedger', { q });
+    if (r.more) { $('fLres').innerHTML = `<p class="dnote">${r.more}件見つかりました。数字をもう1けた足すか、フリガナを長くして、しぼってください。</p>`; return; }
+    if (!r.list.length) { $('fLres').innerHTML = '<p class="dnote">見つかりませんでした。お客様に伺って入力してください。</p>'; return; }
+    $('fLres').innerHTML = r.list.map((x, i) => `<button type="button" data-li="${i}"><b>${esc(x.name || x.kana)}</b> <small>${esc(x.kana || '')}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}</small></button>`).join('');
+    $('fLres').querySelectorAll('[data-li]').forEach(b => b.onclick = () => {
+      const x = r.list[+b.dataset.li];
+      if (x.name) $('fName').value = x.name; $('fPlate').value = x.plate || ''; if (x.phone) $('fPhone').value = x.phone;
+      if (x.model && [...$('fModel').options].some(o => o.value === x.model)) $('fModel').value = x.model;
+      $('fLres').innerHTML = '<p class="dnote">入れました。内容をお客様に確かめてください。</p>'; $('fLq').value = '';
+    });
+  } catch (e) { $('fLres').innerHTML = '<p class="dnote">' + esc(e.message.replace(/^パスワード:/, '')) + '</p>'; }
+}
+$('fLgo').onclick = ledgerSearch;
+$('fLq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ledgerSearch(); } });
 function openForm(chg) {
   fMode = chg || null; fPick = null;
   $('fTitle').textContent = chg ? '日時を変更する' : '電話の予約を入れる';
@@ -764,7 +805,8 @@ function openForm(chg) {
   $('fModel').innerHTML = D.models.map(m => `<option>${esc(m.name)}</option>`).join('');
   const st = D.staff || []; $('fStaffBox').hidden = !st.length;
   $('fStaff').innerHTML = '<option value="">(指定なし)</option>' + st.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
-  if (!chg) ['fName', 'fPhone', 'fPlate', 'fMail', 'fMemo'].forEach(id => $(id).value = '');
+  if (!chg) ['fName', 'fPhone', 'fPlate', 'fMail', 'fMemo', 'fLq'].forEach(id => $(id).value = '');
+  $('fLedger').hidden = !!chg || !D.ledger; $('fLres').innerHTML = '';
   $('fDate').min = D.today; $('fDate').value = chg ? chg.date : '';
   $('fGo').textContent = chg ? 'この日時に変更する' : 'この内容で入れる';
   $('fSlots').innerHTML = '<span class="dnote">日付を選ぶと空き時間が出ます</span>';
