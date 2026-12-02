@@ -605,7 +605,12 @@ let changing = null;
 /** いま選んでいるお車(変更中はそのご予約のお車) */
 const curCar = () => changing ? { model: changing.model, plate: changing.plateShow } : { model: profile.model, plate: profile.plate };
 /** 予約済みの月か(変更中は、そのご予約の月は空いているものとして扱う。ほかの月の判定はサーバーに任せる) */
-const isBooked = ym => changing ? false : booked.has(ym);
+/** 予約の回数制限(サーバーの設定。古いサーバーは「月1回」) */
+const limitMode = () => (cfg && cfg.limit) || '月1回';
+let activeRes = null; // 「洗車が終わるまで1件」のとき: まだ洗車が終わっていない予約
+const nowJst = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const stillActive = r => r && (r.date + 'T' + (r.end || '23:59')) > nowJst();
+const isBooked = ym => changing ? false : limitMode() === 'なし' ? false : limitMode() === '洗車が終わるまで1件' ? stillActive(activeRes) : booked.has(ym);
 /* この端末に登録したお車(複数台) */
 let cars = load('wash_cars', []);
 /* この端末で使ったメールアドレス(途中で変えても、お客様情報の削除で前のアドレスの登録も消せるように。5件まで) */
@@ -663,7 +668,7 @@ function setText(id, t) { const e = $(id); e.textContent = t || ''; e.hidden = !
 /** 管理画面の「トップご案内」の表 */
 function rulesHtml() {
   // 「予約できる日」「月1回」は下の「予約の受付について」で実際の日付つきでまとめて出すので、ここでは省く
-  const skip = /^(予約できる日|月1回)\s*[:：]/;
+  const skip = /^(予約できる日|月1回|ご予約)\s*[:：]/;
   return String((cfg.texts || {})['トップご案内'] || '').split('\n').map(l => l.trim()).filter(l => l && !skip.test(l)).map(l => {
     const i = l.search(/[:：]/);
     return i < 0 ? `<div><dd>${esc(l)}</dd></div>` : `<div><dt>${esc(l.slice(0, i))}</dt><dd>${esc(l.slice(i + 1))}</dd></div>`;
@@ -807,14 +812,16 @@ function prefetch(lg) { if (cfg) months().forEach(ym => fetchMonth(ym, lg).catch
 
 /* 予約済みの月(1台につき月1回まで)。端末の記録ですぐ判定し、サーバーの結果で上書きする */
 let booked = new Set(), bookedKey = '';
-function localBooked() { const k = np(profile.plate); return mine.filter(m => m.plate && np(m.plate) === k && m.date >= cfg.today).map(m => m.date.slice(0, 7)); }
+function localMine() { const k = np(profile.plate); return mine.filter(m => m.plate && np(m.plate) === k && m.date >= cfg.today); }
+function localBooked() { return localMine().map(m => m.date.slice(0, 7)); }
+const firstActive = list => list.filter(stillActive).sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1)[0] || null;
 function refreshBooked(plate = profile.plate, email = profile.email) {
   const key = np(plate) + '|' + String(email || '').toLowerCase(); bookedKey = key;
-  booked = new Set(localBooked()); markBooked();
+  booked = new Set(localBooked()); activeRes = firstActive(localMine()); markBooked();
   if (!plate || !email) return;
   api('lookup', { email, plate }).then(r => {
     if (bookedKey !== key) return;
-    booked = new Set(r.res.map(x => x.date.slice(0, 7)));
+    booked = new Set(r.res.map(x => x.date.slice(0, 7))); activeRes = firstActive(r.res);
     // ほかの端末などでキャンセルされた予約は、端末の記録からも消す
     const nos = new Set(r.res.map(x => String(x.no)));
     const kept = mine.filter(m => !(m.plate && np(m.plate) === np(plate) && m.date >= cfg.today && !nos.has(String(m.no))));
@@ -827,7 +834,10 @@ function markBooked() {
   const on = isBooked(curYm);
   $('calWarn').hidden = !on;
   const list = months(), next = list.find(m => m > curYm && !isBooked(m));
-  if (on) {
+  if (on && limitMode() === '洗車が終わるまで1件') {
+    $('calWarn').innerHTML = `<div><b>${TH('cal.active', { '日時': dShort(activeRes.date) + ' ' + activeRes.start + '〜' })}</b>${TH('cal.activeNote')}<button class="wbtn" id="calWarnGo">${TH('cal.toLookup')} ›</button></div>`;
+    $('calWarnGo').onclick = () => $('goLookup').click();
+  } else if (on) {
     $('calWarn').innerHTML = `<div><b>${TH('cal.booked', { '月': ymJa(curYm) })}</b>${TH('cal.bookedNote')}${next ? `<button class="wbtn" id="calWarnGo">${TH('cal.seeMonth', { '月': ymJa(next).replace(/^\d+年/, '') })} ›</button>` : ''}</div>`;
     if (next) $('calWarnGo').onclick = () => openCal(next);
   }
@@ -898,6 +908,11 @@ function drawPrep() {
 }
 function dayTap(b) {
   const d = b.dataset.d, ym = d.slice(0, 7);
+  if (isBooked(ym) && limitMode() === '洗車が終わるまで1件') {
+    document.querySelectorAll('#calBody .d').forEach(x => x.classList.toggle('sel', x === b));
+    setBar({ main: T('cal.active', { '日時': dShort(activeRes.date) + ' ' + activeRes.start + '〜' }), sub: T('cal.activeNote'), label: T('cal.toLookup'), fn: async () => $('goLookup').click() });
+    return;
+  }
   if (isBooked(ym)) {
     const list = months(), next = list.find(m => m > ym && !isBooked(m)) || list.find(m => !isBooked(m));
     document.querySelectorAll('#calBody .d').forEach(x => x.classList.toggle('sel', x === b));
@@ -1004,9 +1019,9 @@ $('slotBack').onclick = () => openCal();
 async function doReserve() {
   let r;
   try { r = await api('reserve', { staff: profile.staff || '', staffStore: profile.staffStore || '', date: pick.date, start: pick.start, name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model }); }
-  catch (e) { if (/月1回/.test(e.message)) booked.add(pick.date.slice(0, 7)); throw e; }
+  catch (e) { if (/月1回|洗車が終わってから/.test(e.message)) refreshBooked(); throw e; }
   mine.push({ no: r.no, date: r.date, start: r.start, end: r.end, model: r.model, plate: profile.plate }); save('wash_mine', mine); monthCache = {};
-  booked.add(r.date.slice(0, 7));
+  booked.add(r.date.slice(0, 7)); activeRes = firstActive(localMine());
   doneView(r, T('done.title'));
 }
 /** 日時の変更を確定する */
@@ -1271,7 +1286,7 @@ async function deleteMeFlow() {
   // 端末の情報はすべて消し、初めて開いたときと同じ状態に戻す(はじめての案内も、次に開いたときにまた出る)
   try { const ps = pushSupported() ? await pushSub() : null; if (ps) await ps.unsubscribe(); setBadge(0); } catch (e) {} // 通知の登録もやめる(サーバー側は削除の処理で消える)
   try { Object.keys(localStorage).filter(k => /^wash_/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-  profile = {}; cars = []; mine = []; booked = new Set(); bookedKey = ''; monthCache = {};
+  profile = {}; cars = []; mine = []; booked = new Set(); activeRes = null; bookedKey = ''; monthCache = {};
   renderHome(); show('home');
   await dialog(T('del.doneTitle'), '<p>' + TH('del.doneText') + '</p>', [{ label: T('app.close'), value: 1 }]);
 }
@@ -1299,13 +1314,13 @@ addEventListener('appinstalled', () => { installEv = null; });
 /** 予約受付のしくみ(いま予約できる期間を実際の日付で出す) */
 function windowHtml() {
   const t = cfg.today.split('-').map(Number), x = cfg.max.split('-').map(Number), n = (x[0] * 12 + x[1]) - (t[0] * 12 + t[1]);
-  const from = T(cfg.min === cfg.today ? 'about.today' : 'about.tomorrow');
+  const from = T(cfg.min === cfg.today ? 'about.today' : 'about.tomorrow'), days = cfg.ahead && cfg.ahead.days;
   const md = d => { const a = d.split('-'); return (+a[1]) + '月' + (+a[2]) + '日'; };
   return `<ul class="pts">
-    <li><span class="now">${TH('about.now', { '開始': dJa(cfg.min), '終了': dJa(cfg.max) })}</span>${TB('about.range', { 'いつから': esc(from), '月数': n })}</li>
-    <li>${TB('about.daily', { '今日': md(cfg.today), '終了日': md(cfg.max) })}</li>
-    <li>${TB('about.monthEnd', { '月数': n })}</li>
-    <li>${TB('about.once')}</li>
+    <li><span class="now">${TH('about.now', { '開始': dJa(cfg.min), '終了': dJa(cfg.max) })}</span>${cfg.prep ? '' : days ? TB('about.rangeDays', { 'いつから': esc(from), '日数': days }) : TB('about.range', { 'いつから': esc(from), '月数': n })}</li>
+    ${cfg.prep ? '' : `<li>${TB('about.daily', { '今日': md(cfg.today), '終了日': md(cfg.max) })}</li>`}
+    ${cfg.prep || days ? '' : `<li>${TB('about.monthEnd', { '月数': n })}</li>`}
+    ${limitMode() === 'なし' ? '' : `<li>${TB(limitMode() === '月1回' ? 'about.once' : 'about.onceActive')}</li>`}
     <li>${TB('about.waitInfo')}</li>
   </ul>`;
 }
