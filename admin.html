@@ -452,6 +452,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
       <label for="staffPw">スタッフ用パスワード <span class="note" id="staffState"></span></label>
       <div style="display:flex;gap:8px"><input type="text" id="staffPw" autocomplete="off" placeholder="6文字以上"><button class="btn sm" id="staffSave" style="min-height:44px">設定</button></div>
       <button class="btn danger sm" id="staffClear" style="margin-top:10px" hidden>スタッフ用パスワードを外す</button>
+    <div class="warn" id="deskOld" hidden style="margin-top:14px">以前の「予約受付用パスワード」(スタッフ画面と受付画面が分かれていた頃のもの)が、まだ残っています。このパスワードでもスタッフ画面に入れてしまうので、使っていなければ外してください。<br><button class="btn danger sm" id="deskClear" style="margin-top:8px">以前の受付用パスワードを外す</button></div>
     </section>
     <p class="note" id="loginOld" hidden>サーバー(Code.gs)の更新が必要です。</p>
   </div>
@@ -1076,7 +1077,12 @@ function drawStaff() {
   const has = G.staffPw !== undefined && (!G.me || G.me.main); $('staffBox').hidden = !has; $('loginOld').hidden = has || !$('userCard').hidden;
   if (!has) return;
   $('staffState').textContent = G.staffPw ? '(設定済み)' : '(未設定)'; $('staffClear').hidden = !G.staffPw; $('staffPw').value = '';
+  $('deskOld').hidden = !G.deskPw;
 }
+$('deskClear').onclick = busy($('deskClear'), async () => {
+  if (!confirm('以前の受付用パスワードを外しますか?(各自のスタッフID・共通のスタッフ用パスワードは、そのまま使えます)')) return;
+  await api('adminSave', { deskPw: '' }); G.deskPw = false; drawStaff(); alert('外しました');
+});
 $('staffSave').onclick = busy($('staffSave'), async () => {
   const v = $('staffPw').value.trim(); if (v.length < 6) return alert('6文字以上で入力してください');
   await api('adminSave', { staffPw: v }); G.staffPw = true; drawStaff(); alert('スタッフ用パスワードを設定しました。スタッフの人に伝えてください');
