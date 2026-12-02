@@ -595,7 +595,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js"></script>
-<script src="manual.js?v=20261202-1"></script>
+<script src="manual.js?v=20261202-2"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
@@ -795,17 +795,18 @@ $('rfGo').onclick = busy($('rfGo'), async () => {
   if (!rfPick) return alert('開始時間を選んでください');
   const send = async force => {
     try {
-      if (rfMode) return await api('adminChange', { id: rfMode.id, date: $('rfDate').value, start: rfPick, force });
+      if (rfMode) return await api('adminChange', { id: rfMode.id, date: $('rfDate').value, start: rfPick, force , replace: force});
       const sv0 = $('rfStaff').value, st = sv0 === '' ? null : (G.staff || []).filter(x => x.name)[+sv0];
-      return await api('adminReserve', { date: $('rfDate').value, start: rfPick, model: $('rfModel').value, name: $('rfName').value.trim(), plate: $('rfPlate').value.trim(), phone: $('rfPhone').value.trim(), custEmail: $('rfMail').value.trim(), memo: $('rfMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force });
+      return await api('adminReserve', { date: $('rfDate').value, start: rfPick, model: $('rfModel').value, name: $('rfName').value.trim(), plate: $('rfPlate').value.trim(), phone: $('rfPhone').value.trim(), custEmail: $('rfMail').value.trim(), memo: $('rfMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
     } catch (e) {
-      if (!force && /月1回|洗車が終わってから/.test(e.message) && confirm(e.message + '\n\nそれでも入れますか?')) return send(true);
+      if (!force && /前のご予約を取り消して/.test(e.message) && confirm(e.message)) return send(true); // 同じお車の予約は入れ替え
+      if (!force && /月1回|洗車が終わってから/.test(e.message) && confirm(e.message + '\n\nそれでも入れますか?')) return send(true); // 古いサーバー
       throw e;
     }
   };
   if (!rfMode && (!$('rfName').value.trim() || !$('rfPlate').value.trim())) return alert('お名前と車両ナンバーを入れてください');
   const r = await send(false); if (!r) return;
-  alert(rfMode ? '日時を変更しました' : '予約を入れました(予約番号 ' + r.no + ')');
+  alert((rfMode ? '日時を変更しました' : '予約を入れました(予約番号 ' + r.no + ')') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
   $('rForm').hidden = true; await loadRes();
 });
 /* ---------- 集計 ---------- */
@@ -844,7 +845,7 @@ async function reloadG() { G = await api('adminGet'); dirty = false; drawAll(); 
 const GROUPS = [
   ['台数・時間', [['同時洗車台数', 'number'], ['1日の上限台数', 'number'], ['開始', 'time'], ['最終開始(普通)', 'time'], ['最終開始(大型)', 'time'], ['昼休憩開始', 'time'], ['昼休憩終了', 'time'], ['洗車分(普通)', 'number'], ['洗車分(大型)', 'number'], ['刻み分', 'number']]],
   ['予約ルール', [['先行月数', 'number'], ['先行日数', 'number'], ['解禁時刻', 'time'], ['予約の回数制限', 'select', ['洗車が終わるまで1件', '月1回', 'なし']], ['最短日数', 'number'], ['当日の受付締め切り', 'time'], ['キャンセル締め切り(時間前)', 'number'], ['無断キャンセルの上限', 'number'], ['案内の期限(2週間以上先)', 'number'], ['案内の期限(2週間以内)', 'number'], ['案内の期限(3日以内)', 'number'], ['保留時間(分)', 'number']]],
-  ['表示・メール', [['店舗名', 'text'], ['問い合わせ先', 'text'], ['管理者メール', 'text'], ['リマインド時刻', 'time'], ['サイトURL', 'text']]],
+  ['表示・メール', [['店舗名', 'text'], ['店舗の電話番号', 'text'], ['問い合わせ先', 'text'], ['管理者メール', 'text'], ['リマインド時刻', 'time'], ['サイトURL', 'text']]],
   ['お知らせ(お客様画面の上に出す)', [['お知らせ', 'textarea'], ['お知らせ開始', 'date'], ['お知らせ終了', 'date']]],
   ['個人情報', [['個人情報の保存日数', 'number']]]
 ];
@@ -1222,11 +1223,11 @@ $('saveTime').onclick = busy($('saveTime'), async () => {
 });
 
 /* 画面の文章 */
-const TXT_LABEL = { 'ヘッダー': '一番上(店名の下)', 'トップ見出し': 'トップ画面の見出し(洗車を予約する)', 'トップ': 'トップ画面の説明', '予約ボタン': 'トップ画面の予約ボタン', 'トップご案内': 'トップ画面の案内表', '洗車時間': '車種の下の洗車時間', 'お車の情報': 'お車の情報画面の注意書き', 'キャンセル待ち': 'キャンセル待ち画面の説明', '完了': '予約完了画面の注意書き', '空き案内': 'キャンセル待ちの順番が来たときの案内(予約サイトを開いたときに出る)', '空き案内期限': '上の案内の期限の説明({残り}・{期限}が置き換わる)', '空き案内取消': '「いいえ」を押したときの確認', 'はじめて': '初めて開いたときの案内(ホーム画面への追加)', '情報削除': '「お客様情報をすべて削除」の確認', '情報削除確認': '「お客様情報をすべて削除」の問いかけ(一番上)', '待ち期限案内': 'キャンセル待ちの期限の説明(キャンセル待ち画面・洗車システムについて。下に期限の時間が付く)', '待ち期限切れ': '案内の期限が過ぎたお客様へのお知らせ({期限}が置き換わる)', 'プライバシーポリシー': 'プライバシーポリシー(お客様画面)', '同意': '「日にちを選ぶ」の上の、個人情報の使い方と同意の一文', '受付準備中': '受付停止中のお詫び(カレンダーの下。{停止日}が日付に置き換わる)' };
+const TXT_LABEL = { 'ヘッダー': '一番上(店名の下)', 'トップ見出し': 'トップ画面の見出し(洗車を予約する)', 'トップ': 'トップ画面の説明', '予約ボタン': 'トップ画面の予約ボタン', 'トップご案内': 'トップ画面の案内表', '洗車時間': '車種の下の洗車時間', 'お車の情報': 'お車の情報画面の注意書き', 'キャンセル待ち': 'キャンセル待ち画面の説明', '完了': '予約完了画面の注意書き', '空き案内': 'キャンセル待ちの順番が来たときの案内(予約サイトを開いたときに出る)', '空き案内期限': '上の案内の期限の説明({残り}・{期限}が置き換わる)', '空き案内取消': '「いいえ」を押したときの確認', 'はじめて': '初めて開いたときの案内(ホーム画面への追加)', '情報削除': '「お客様情報をすべて削除」の確認', '情報削除確認': '「お客様情報をすべて削除」の問いかけ(一番上)', '待ち期限案内': 'キャンセル待ちの期限の説明(キャンセル待ち画面・洗車システムについて。下に期限の時間が付く)', '待ち期限切れ': '案内の期限が過ぎたお客様へのお知らせ({期限}が置き換わる)', 'プライバシーポリシー': 'プライバシーポリシー(お客様画面)', '同意': '「日にちを選ぶ」の上の、個人情報の使い方と同意の一文', 'お電話案内': 'トップ画面の電話番号の上の一文', '営業時間': 'トップ画面の営業時間・定休日', '受付準備中': '受付停止中のお詫び(カレンダーの下。{停止日}が日付に置き換わる)' };
 /* ---------- 画面で編集: お客様画面の見本の上で、文章をその場で書き換える ---------- */
 // 空欄のときの扱い: hide = 表示されない / 既定の文に戻る(既定の文)
 const PV_EMPTY = { 'ヘッダー': 'hide', 'トップ見出し': 'hide', 'トップ': 'hide', 'トップご案内': 'hide', '洗車時間': 'hide', 'お車の情報': 'hide', 'キャンセル待ち': 'hide', '完了': 'hide', 'はじめて': 'hide', '待ち期限案内': 'hide',
-  '予約ボタン': '予約する', '空き案内': '最初の文', '空き案内期限': '最初の文', '空き案内取消': '最初の文', '待ち期限切れ': '最初の文', '情報削除確認': '最初の文', '情報削除': '最初の文', '受付準備中': '最初の文', '同意': '最初の文', 'プライバシーポリシー': '最初の文' };
+  '予約ボタン': '予約する', '空き案内': '最初の文', '空き案内期限': '最初の文', '空き案内取消': '最初の文', '待ち期限切れ': '最初の文', '情報削除確認': '最初の文', '情報削除': '最初の文', 'お電話案内': 'hide', '営業時間': 'hide', '受付準備中': '最初の文', '同意': '最初の文', 'プライバシーポリシー': '最初の文' };
 const PV_TAGS = { '洗車時間': ['分'], 'トップご案内': ['普通分', '大型分', '昼休憩', '店名'], 'トップ': ['店名'], 'ヘッダー': ['店名'], '空き案内期限': ['残り', '期限'], '待ち期限切れ': ['期限'], '同意': ['保存期間', '店名'], '受付準備中': ['停止日', '店名'], 'プライバシーポリシー': ['店名', '問い合わせ先', '保存期間', '保存日数'] };
 const PV_SCREENS = [
   ['home', 'ホーム'], ['info', 'お車の情報'], ['cal', '日にち'], ['slots', '時間'], ['lookup', '予約の確認'], ['wait', 'キャンセル待ち'], ['done', '予約完了'], ['offer', '空きのご案内'], ['offerNo', '取り消しの確認'],
@@ -1258,7 +1259,7 @@ function ed(k, tag, cls) {
 }
 function pvTop() { const shop = (sv('店舗名') || {}).v || '洗車予約'; return `<div class="pv-top"><div><b>${esc(shop)}</b>${ed('ヘッダー', 'p', 'pv-sub')}</div></div>`; }
 function pvHome(extra) {
-  return pvTop() + `<div class="pv-body">${ed('トップ見出し', 'h2')}${ed('トップ', 'p', 'pv-lead')}<div style="height:150px"></div>`
+  return pvTop() + `<div class="pv-body">${ed('トップ見出し', 'h2')}${ed('トップ', 'p', 'pv-lead')}${sv('文_お電話案内') ? `<div class="pv-card" style="text-align:center">${ed('お電話案内', 'p')}<div class="pv-btn" style="margin:6px auto;width:max-content;padding:0 18px">TEL ${esc((sv('店舗の電話番号') || {}).v || '(設定の「店舗の電話番号」)')}</div>${ed('営業時間', 'p', 'pv-note')}</div>` : ''}<div style="height:90px"></div>`
     + `<p class="pv-link">${u('home.about')}</p><div class="pv-btn">${ed('予約ボタン', 'span')}</div><div class="pv-row" style="margin-top:10px">${u('home.lookup')}<span>›</span></div></div>` + (extra || '');
 }
 function pvRules() {
