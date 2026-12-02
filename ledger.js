@@ -20,24 +20,27 @@
     const $ = id => document.getElementById(id), esc = o.esc, res = $(o.res);
     const note = t => `<p class="${o.noteCls || ''}" style="margin:6px 0 0">${t}</p>`;
     /** 予約に入れるお名前: 法人と個人の両方があれば「法人名 個人名」 */
+    /** 担当スタッフの選択肢から、名前が同じものを選ぶ(空白の有無は気にしない) */
+    const sameName = (a, b) => String(a || '').replace(/[\s　]/g, '') === String(b || '').replace(/[\s　]/g, '');
+    o.pickStaff = o.pickStaff || ((sel, name) => { if (!sel || !name) return false; const op = [...sel.options].find(op => sameName(op.textContent.replace(/^.*・\s*/, ''), name)); if (op) sel.value = op.value; return !!op; });
     const label = x => (x.company && x.name) ? x.company + ' ' + x.name : (x.name || x.company || x.kana || x.companyKana || '');
     let list = [];
     function draw() {
-      res.innerHTML = list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><b>${esc(label(x))}</b> <small>${esc([x.companyKana, x.kana].filter(Boolean).join(' / '))}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}</small></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('');
-      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { o.fill(Object.assign({ label: label(list[+b.dataset.li]) }, list[+b.dataset.li])); res.innerHTML = note('入れました。内容をお客様に確かめてください。'); $(o.q).value = ''; });
+      res.innerHTML = list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><b>${esc(label(x))}</b> <small>${esc([x.companyKana, x.kana].filter(Boolean).join(' / '))}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}${x.staff ? ' ・ 担当 ' + esc(x.staff) : ''}</small></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('');
+      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = list[+b.dataset.li]; o.fill(Object.assign({ label: label(x) }, x)); const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
       res.querySelectorAll('[data-le]').forEach(b => b.onclick = () => editor(+b.dataset.le));
     }
     function editor(i) {
       const x = list[i], f = (id, lab, v, ph) => `<div><label for="le-${id}">${lab}</label><input type="text" id="le-${id}" value="${esc(v || '')}" placeholder="${ph || ''}" autocomplete="off"></div>`;
       res.innerHTML = `<div class="lform"><b style="font-size:13.5px">台帳の修正</b><span class="${o.noteCls || ''}" style="display:block;margin-top:2px">法人に個人名を足す・個人に法人名を足す・ナンバーが変わったときなどに使います。</span>
-        <div class="lg">${f('company', '法人名', x.company, '例: 株式会社〇〇')}${f('ckana', '法人名のフリガナ', x.companyKana, '例: カブシキガイシャ〇〇')}${f('name', 'お名前(個人)', x.name, '例: 山田 太郎')}${f('kana', 'フリガナ', x.kana, '例: ヤマダ タロウ')}${f('plate', '車両ナンバー', x.plate, '鹿児島 330 あ 12-34')}${f('model', '車種', x.model)}${f('phone', '電話番号', x.phone)}</div>
+        <div class="lg">${f('company', '法人名', x.company, '例: 株式会社〇〇')}${f('ckana', '法人名のフリガナ', x.companyKana, '例: カブシキガイシャ〇〇')}${f('name', 'お名前(個人)', x.name, '例: 山田 太郎')}${f('kana', 'フリガナ', x.kana, '例: ヤマダ タロウ')}${f('plate', '車両ナンバー', x.plate, '鹿児島 330 あ 12-34')}${f('model', '車種', x.model)}${f('phone', '電話番号', x.phone)}${f('staff', '担当スタッフ', x.staff)}</div>
         <div class="lb"><button type="button" class="lsave" id="le-save">保存する</button><button type="button" class="lcancel" id="le-cancel">やめる</button><button type="button" class="ldel" id="le-del">台帳から削除</button></div></div>`;
       const v = id => $('le-' + id).value.trim();
       $('le-cancel').onclick = draw;
       $('le-save').onclick = async () => {
         if (!v('plate') || !(v('name') || v('company'))) return alert('車両ナンバーと、お名前か法人名を入れてください');
         $('le-save').disabled = true;
-        try { list[i] = await o.call(o.edit, { id: x.id, company: v('company'), companyKana: v('ckana'), name: v('name'), kana: v('kana'), plate: v('plate'), model: v('model'), phone: v('phone') }); draw(); res.insertAdjacentHTML('afterbegin', note('台帳を直しました。')); }
+        try { list[i] = await o.call(o.edit, { id: x.id, company: v('company'), companyKana: v('ckana'), name: v('name'), kana: v('kana'), plate: v('plate'), model: v('model'), phone: v('phone'), staff: v('staff') }); draw(); res.insertAdjacentHTML('afterbegin', note('台帳を直しました。')); }
         catch (e) { alert(e.message); $('le-save').disabled = false; }
       };
       $('le-del').onclick = async () => {
