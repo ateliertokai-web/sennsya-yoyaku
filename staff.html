@@ -304,8 +304,7 @@ body.desk .dnav,body.desk #print{display:none}
 <div id="dForm" role="dialog" aria-modal="true" aria-labelledby="fTitle" hidden>
   <div class="hd"><h3 id="fTitle">電話の予約を入れる</h3><button class="dbtn sub sm" id="fClose">閉じる</button></div>
   <p class="dnote" id="fNote" style="margin:6px 0 0"></p>
-  <div id="fCar"><label for="fModel">車種</label><select id="fModel"></select></div>
-  <label for="fDate">日付</label><input type="date" id="fDate">
+  <div class="dgrid2"><div><label for="fDate">日付</label><input type="date" id="fDate"></div><div></div></div>
   <label>開始時間</label><div class="dslots" id="fSlots"><span class="dnote">日付を選ぶと空き時間が出ます</span></div>
   <p class="fhold" id="fHold" hidden></p>
   <div id="fCust">
@@ -314,9 +313,11 @@ body.desk .dnav,body.desk #print{display:none}
       <div class="row"><input type="search" id="fLq" placeholder="例: 1234 / ヤマダ" autocomplete="off" enterkeyhint="search"><button type="button" class="dbtn" id="fLgo">探す</button></div>
       <div class="lres" id="fLres"></div>
     </div>
-    <div class="dgrid2"><div><label for="fName">お名前</label><input type="text" id="fName" autocomplete="off"></div><div><label for="fPhone">電話番号</label><input type="tel" id="fPhone" autocomplete="off"></div></div>
+    <label for="fName">お名前</label><input type="text" id="fName" autocomplete="off">
+    <label for="fPhone">電話番号 <span class="dnote">(未入力でも可)</span></label><input type="tel" id="fPhone" autocomplete="off">
     <label for="fPlate">車両ナンバー</label><input type="text" id="fPlate" placeholder="鹿児島 330 あ 12-34" autocomplete="off">
-    <label for="fMail">メールアドレス <span class="dnote">(任意。入れると確認メールが届きます)</span></label><input type="email" id="fMail" autocomplete="off">
+    <div id="fCar"><label for="fModel">車種</label><select id="fModel"></select></div>
+    <label for="fMail">メールアドレス <span class="dnote">(未入力でも可。入れると確認メールが届きます)</span></label><input type="email" id="fMail" autocomplete="off">
     <div id="fStaffBox"><label for="fStaff">担当スタッフ</label><select id="fStaff"></select></div>
     <label for="fMemo">メモ <span class="dnote">(予定表にも出ます)</span></label><input type="text" id="fMemo" maxlength="200" autocomplete="off">
   </div>
@@ -821,7 +822,11 @@ function openForm(chg, date, time) {
   $('fGo').textContent = chg ? 'この日時に変更する' : 'この内容で入れる';
   $('fSlots').innerHTML = '<span class="dnote">日付を選ぶと空き時間が出ます</span>';
   $('dBg').hidden = false; $('dForm').hidden = false; $('dForm').scrollTop = 0;
-  if (chg || date) loadSlots().then(() => { const b = time && $('fSlots').querySelector(`[data-s="${time}"]:not([disabled])`); if (b) b.click(); else if (time) alert(time + ' はいま埋まりました。別の時間を選んでください。'); });
+  if (chg || date) {
+    const pr = loadSlots(), find = () => time && $('fSlots').querySelector(`[data-s="${time}"]:not([disabled])`);
+    const b0 = find(); // カレンダーで分かっている空きがすぐ出るので、待たずに押さえる
+    if (b0) b0.click(); else if (time) pr.then(() => { const b = find(); if (b) b.click(); else alert(time + ' はいま埋まりました。別の時間を選んでください。'); });
+  }
 }
 function closeForm() { holdRelease(); $('dBg').hidden = true; $('dForm').hidden = true; }
 /* 仮押さえ: 時間を選んだら、その枠を10分間押さえる(押した順。その間ほかのスタッフ・お客様は選べない) */
@@ -837,30 +842,57 @@ function holdShow() {
 }
 function holdRelease() { if (fHold) { const t = fHold.token; fHold = null; api({ action: 'deskHoldRelease', token: t }).catch(() => {}); } clearInterval(fHoldTimer); $('fHold').hidden = true; }
 $('fClose').onclick = closeForm; $('dBg').onclick = closeForm;
-async function loadSlots() {
-  const d = $('fDate').value; fPick = null; if (!d) return;
-  $('fSlots').innerHTML = '<span class="dnote">読み込み中…</span>';
-  const large = (D.models.find(m => m.name === $('fModel').value) || {}).large;
-  try {
-    const r = await dcall('deskSlots', Object.assign({ date: d, large: !!large }, fMode ? { exceptId: fMode.id } : {}));
-    if (r.closed) { $('fSlots').innerHTML = '<span class="dnote">休業日です</span>'; return; }
-    $('fSlots').innerHTML = r.all.length ? r.all.map(x => `<button type="button" data-s="${x.s}" ${x.ok ? '' : 'disabled'}>${x.s}</button>`).join('') : '<span class="dnote">受付できる時間がありません</span>';
-    if (r.all.length && !r.all.some(x => x.ok)) $('fSlots').insertAdjacentHTML('beforeend', '<p class="dnote" style="width:100%;margin:6px 0 0">この日は満席です。</p>');
-    $('fSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
-      if (fMode) { fPick = b.dataset.s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
-      if (fHold && fHold.start === b.dataset.s && fHold.date === d) return;
-      try {
-        const h = await dcall('deskHold', { date: d, start: b.dataset.s, large: !!large, prev: fHold ? fHold.token : '' });
-        fHold = Object.assign(h, { endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); fPick = h.start; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); holdShow();
-        if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
-      } catch (e) { fHold = null; alert(e.message.replace(/^パスワード:/, '')); loadSlots(); }
-    });
-  } catch (e) { $('fSlots').innerHTML = '<span class="dnote">' + esc(e.message) + '</span>'; }
+/* 空き時間: すぐ出す(覚えている分・カレンダーの空き)→ 裏で最新を取って出し直す。普通車・大型車の両方を1回で取る */
+const slotCache = {};
+const curLarge = () => !!(D.models.find(m => m.name === $('fModel').value) || {}).large;
+let fPending = '';
+function renderSlots(d, list, closed, quick) {
+  if (closed) { $('fSlots').innerHTML = '<span class="dnote">休業日です</span>'; return; }
+  const held = fHold && fHold.date === d ? fHold.start : (fMode ? fPick : fPending);
+  $('fSlots').innerHTML = list.length ? list.map(x => `<button type="button" data-s="${x.s}" class="${x.s === held ? 'on' : ''}" ${x.ok || x.s === held ? '' : 'disabled'}>${x.s}</button>`).join('') : '<span class="dnote">受付できる時間がありません</span>';
+  if (!quick && list.length && !list.some(x => x.ok) && !held) $('fSlots').insertAdjacentHTML('beforeend', '<p class="dnote" style="width:100%;margin:6px 0 0">この日は満席です。</p>');
+  $('fSlots').querySelectorAll('[data-s]').forEach(b => b.onclick = () => pickTime(d, b));
 }
-$('fDate').onchange = () => { holdRelease(); loadSlots(); }; $('fModel').onchange = () => { holdRelease(); loadSlots(); };
+async function loadSlots() {
+  const d = $('fDate').value; if (!fMode && !fHold) fPick = null; if (!d) return;
+  const large = curLarge(), pick = r => fMode ? r.all : (large ? r.large : r.std) || r.all;
+  const c = slotCache[d];
+  if (c && !fMode && Date.now() - c.at < 60000) renderSlots(d, pick(c), c.closed);
+  else if (!fMode && !large && mDays[d] && mDays[d].free) renderSlots(d, mDays[d].free.map(x => ({ s: x, ok: true })), mDays[d].closed, true); // カレンダーで分かっている空きを先に出す
+  else $('fSlots').innerHTML = '<span class="dnote">読み込み中…</span>';
+  try {
+    const r = await api(Object.assign({ action: 'deskSlots', date: d, large, both: 1, holdToken: fHold ? fHold.token : '' }, fMode ? { exceptId: fMode.id } : {}));
+    if (!fMode) slotCache[d] = Object.assign(r, { at: Date.now() });
+    if ($('fDate').value === d && curLarge() === large) renderSlots(d, pick(r), r.closed);
+  } catch (e) { if (!$('fSlots').querySelector('button')) $('fSlots').innerHTML = '<span class="dnote">' + esc(e.message.replace(/^パスワード:/, '')) + '</span>'; }
+}
+/** 時間を押したとき: すぐ選んだ表示にして、裏で仮押さえ(押した順) */
+async function pickTime(d, b) {
+  const s = b.dataset.s, large = curLarge();
+  if (fMode) { fPick = s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (fHold && fHold.start === s && fHold.date === d && fHold.large === large) return;
+  fPending = s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  $('fHold').hidden = false; $('fHold').className = 'fhold'; $('fHold').textContent = s + '〜 を仮押さえしています…';
+  try {
+    const h = await api({ action: 'deskHold', date: d, start: s, large, prev: fHold ? fHold.token : '' });
+    fHold = Object.assign(h, { large, endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); fPick = h.start; fPending = ''; holdShow();
+    if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
+  } catch (e) { fHold = null; fPending = ''; fPick = null; $('fHold').hidden = true; alert(e.message.replace(/^パスワード:/, '')); delete slotCache[d]; loadSlots(); }
+}
+$('fDate').onchange = () => { holdRelease(); fPick = null; loadSlots(); };
+// 車種を変えたとき: 普通車⇔大型車で長さが変わるなら、同じ時間で押さえ直す(入らなければ知らせる)
+$('fModel').onchange = async () => {
+  const large = curLarge();
+  loadSlots(); // 両方の時間を覚えているので、すぐ出し直す
+  if (fHold && fHold.large !== large && !fMode) {
+    const d = fHold.date, s = fHold.start;
+    try { const h = await api({ action: 'deskHold', date: d, start: s, large, prev: fHold.token }); fHold = Object.assign(h, { large, endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); holdShow(); }
+    catch (e) { fHold = null; fPick = null; $('fHold').hidden = true; alert((large ? '大型車' : '普通車') + 'では ' + s + '〜 に入りません。別の時間を選んでください。'); delete slotCache[d]; loadSlots(); }
+  }
+};
 $('fGo').onclick = async () => {
   if (!fPick) return alert('開始時間を選んでください');
-  if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim() || !$('fPhone').value.trim())) return alert('お名前・電話番号・車両ナンバーを入れてください');
+  if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim())) return alert('お名前と車両ナンバーを入れてください');
   const send = async force => {
     try {
       if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force});
