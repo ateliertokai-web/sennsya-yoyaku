@@ -793,7 +793,7 @@ $('fGo').onclick = async () => {
       return await dcall('deskReserve', { date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force });
     } catch (e) {
       const m = e.message.replace(/^MONTH:/, '');
-      if (!force && /月1回/.test(m) && confirm(m + '\n\nそれでも入れますか?')) return send(true);
+      if (!force && /月1回|洗車が終わってから/.test(m) && confirm(m + '\n\nそれでも入れますか?')) return send(true);
       throw new Error(m);
     }
   };
