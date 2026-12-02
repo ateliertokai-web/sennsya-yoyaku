@@ -780,7 +780,7 @@ $('dQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('dGo').click
 $('dFrom').onchange = $('dTo').onchange = () => deskList().catch(e => alert(e.message));
 let fMode = null, fPick = null;
 /* 顧客台帳(移行期間だけ): 探して入れる・修正する(ledger.js) */
-LedgerUI({ q: 'fLq', go: 'fLgo', res: 'fLres', call: dcall, search: 'deskLedger', edit: 'deskLedgerEdit', esc, noteCls: 'dnote',
+LedgerUI({ q: 'fLq', go: 'fLgo', res: 'fLres', call: dcall, search: 'deskLedger', edit: 'deskLedgerEdit', esc, noteCls: 'dnote', staffSel: 'fStaff',
   fill: x => { $('fName').value = x.label; $('fPlate').value = x.plate || ''; if (x.phone) $('fPhone').value = x.phone; if (x.model && [...$('fModel').options].some(o => o.value === x.model)) $('fModel').value = x.model; } });
 function openForm(chg) {
   fMode = chg || null; fPick = null;
