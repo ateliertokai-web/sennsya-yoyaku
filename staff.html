@@ -788,12 +788,13 @@ $('fGo').onclick = async () => {
   if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim() || !$('fPhone').value.trim())) return alert('お名前・電話番号・車両ナンバーを入れてください');
   const send = async force => {
     try {
-      if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force });
+      if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force});
       const sv0 = $('fStaff').value, st = sv0 === '' ? null : D.staff[+sv0];
-      return await dcall('deskReserve', { date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force });
+      return await dcall('deskReserve', { date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
     } catch (e) {
       const m = e.message.replace(/^MONTH:/, '');
-      if (!force && /月1回|洗車が終わってから/.test(m) && confirm(m + '\n\nそれでも入れますか?')) return send(true);
+      if (!force && /前のご予約を取り消して/.test(m) && confirm(m)) return send(true); // 同じお車の予約は入れ替え
+      if (!force && /月1回|洗車が終わってから/.test(m) && confirm(m + '\n\nそれでも入れますか?')) return send(true); // 古いサーバー
       throw new Error(m);
     }
   };
@@ -801,7 +802,7 @@ $('fGo').onclick = async () => {
   try {
     const r = await send(false); if (!r) return;
     closeForm();
-    alert(fMode ? '日時を変更しました' : '予約を入れました。\n予約番号: ' + r.no + '\nお客様に予約番号をお伝えください。');
+    alert((fMode ? '日時を変更しました' : '予約を入れました。\n予約番号: ' + r.no + '\nお客様に予約番号をお伝えください。') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
     await deskList(); drawMonth();
   } catch (e) { alert(e.message.replace(/^パスワード:/, '')); }
   finally { $('fGo').disabled = false; }

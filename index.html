@@ -293,6 +293,12 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 .sbtn{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:var(--soft);color:var(--ink);font-size:13.5px;font-weight:600}
 .item .q{grid-column:1/-1;margin-top:6px;font-size:12px;color:#7a5a17}
 .item .late{grid-column:1/-1;margin-top:8px;font-size:12px;color:var(--sub)}
+.shopcall{margin:26px 0 0;padding:16px 16px 14px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--line);text-align:center}
+.sc-text{margin:0 0 10px;font-size:14px;font-weight:600;line-height:1.7;white-space:pre-line}
+.sc-tel{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);font-size:16px;text-decoration:none;letter-spacing:.04em}
+.sc-tel svg{color:#b8954a}
+.sc-tel b{font-size:18px;font-variant-numeric:tabular-nums}
+.sc-hours{margin:10px 0 0;font-size:12.5px;line-height:1.75;color:var(--sub);white-space:pre-line}
 .noticebar{margin:10px 20px 0;padding:11px 14px;border-radius:14px;background:#1d1d1f;color:#fff;font-size:13px;line-height:1.7;white-space:pre-line}
 .noticebar::before{content:"お知らせ";display:block;margin-bottom:2px;color:#d6b46a;font-size:11px;font-weight:600;letter-spacing:.1em}
 .calbtns{display:flex;gap:8px;margin:-6px 0 22px}
@@ -369,6 +375,11 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
   <div id="mine" class="mine"></div>
   <h2 id="homeTitle"></h2>
   <p class="lead" id="homeLead"></p>
+  <div class="shopcall" id="shopCall" hidden>
+    <p class="sc-text" id="scText"></p>
+    <a class="sc-tel" id="scTel" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>TEL <b id="scNum"></b></span></a>
+    <p class="sc-hours" id="scHours"></p>
+  </div>
 </section>
 
 <!-- お車の情報 -->
@@ -652,6 +663,13 @@ function applyCfg() {
   $('shop').textContent = cfg.name; document.title = cfg.name;
   applyTexts();
   const X = cfg.texts || {};
+  { // 店舗の電話番号(押すと電話がかけられる)と営業時間。古いサーバーのときは最初の文を出す
+    const old = !('お電話案内' in X), tel = old ? '099-263-5665' : (cfg.shopTel || '');
+    const callT = old ? '点検等ご用命の際は、店舗へお電話ください。' : X['お電話案内'], hoursT = old ? '営業時間(受付) 9:30〜17:30\n定休日 毎週月曜日・第1〜第3火曜日(3月・6月・9月は第4火曜日も定休日)' : X['営業時間'];
+    $('shopCall').hidden = !tel && !callT && !hoursT;
+    setText('scText', callT); setText('scHours', hoursT);
+    $('scTel').hidden = !tel; $('scNum').textContent = tel; $('scTel').href = 'tel:' + tel.replace(/[^0-9+]/g, '');
+  }
   setText('subline', X['ヘッダー']); setText('homeTitle', X['トップ見出し']); setText('homeLead', X['トップ']); $('goReserve').textContent = X['予約ボタン'] || '予約する'; setText('infoNote', X['お車の情報']);
   setText('waitLead', X['キャンセル待ち']); setText('doneNote', X['完了']);
   $('agreeNote').textContent = fillPol(txt('同意', AGREE_TXT));
