@@ -748,7 +748,11 @@ async function deskList() {
     try { await dcall('deskCancel', { id: r.id }); await deskList(); drawMonth(); } catch (e) { alert(e.message.replace(/^パスワード:/, '')); b.disabled = false; }
   });
 }
-$('dGo').onclick = () => deskList().catch(e => alert(e.message));
+$('dGo').onclick = () => {
+  // 名前などで探すときは、カレンダーで1日にしぼった期間を広げる(今日から1年先まで)。しぼったままだと見つからないため
+  if ($('dQ').value.trim() && $('dFrom').value === $('dTo').value) { $('dFrom').value = D.today; const t = toD(D.today); t.setFullYear(t.getFullYear() + 1); $('dTo').value = fmt(t); mSel = ''; $('mGrid').querySelectorAll('.mday.sel').forEach(x => x.classList.remove('sel')); }
+  deskList().catch(e => alert(e.message));
+};
 $('dQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('dGo').click(); });
 $('dFrom').onchange = $('dTo').onchange = () => deskList().catch(e => alert(e.message));
 let fMode = null, fPick = null;
