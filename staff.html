@@ -298,7 +298,7 @@ body.desk .dnav,body.desk #print{display:none}
   <label>開始時間</label><div class="dslots" id="fSlots"><span class="dnote">日付を選ぶと空き時間が出ます</span></div>
   <div id="fCust">
     <div class="lsearch" id="fLedger" hidden>
-      <label for="fLq" style="margin-top:0">顧客台帳から探す <span class="dnote">(ナンバーの下4けたまでの数字、または名字のフリガナ)</span></label>
+      <label for="fLq" style="margin-top:0">顧客台帳から探す <span class="dnote">(ナンバーの下4けたまでの数字、または名字・法人名のフリガナ)</span></label>
       <div class="row"><input type="search" id="fLq" placeholder="例: 1234 / ヤマダ" autocomplete="off" enterkeyhint="search"><button type="button" class="dbtn" id="fLgo">探す</button></div>
       <div class="lres" id="fLres"></div>
     </div>
@@ -320,6 +320,7 @@ body.desk .dnav,body.desk #print{display:none}
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="config.js"></script>
+<script src="ledger.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先。お客様画面・管理画面と同じ) */
 const API = (window.WASH_CONFIG && window.WASH_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbzHj9e15-2k4kkNa63ctM0P2KBXVbKfzGJGvhBNKXl0Er2u5_75qR7Kmev8Z0TzTdcg/exec';
@@ -778,25 +779,9 @@ $('dGo').onclick = () => {
 $('dQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('dGo').click(); });
 $('dFrom').onchange = $('dTo').onchange = () => deskList().catch(e => alert(e.message));
 let fMode = null, fPick = null;
-/* 顧客台帳(移行期間だけ): ナンバーの数字かフリガナで探して、お名前・ナンバーなどを入れる */
-async function ledgerSearch() {
-  const q = $('fLq').value.trim(); if (!q) return;
-  $('fLres').innerHTML = '<p class="dnote">探しています…</p>';
-  try {
-    const r = await dcall('deskLedger', { q });
-    if (r.more) { $('fLres').innerHTML = `<p class="dnote">${r.more}件見つかりました。数字をもう1けた足すか、フリガナを長くして、しぼってください。</p>`; return; }
-    if (!r.list.length) { $('fLres').innerHTML = '<p class="dnote">見つかりませんでした。お客様に伺って入力してください。</p>'; return; }
-    $('fLres').innerHTML = r.list.map((x, i) => `<button type="button" data-li="${i}"><b>${esc(x.name || x.kana)}</b> <small>${esc(x.kana || '')}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}</small></button>`).join('');
-    $('fLres').querySelectorAll('[data-li]').forEach(b => b.onclick = () => {
-      const x = r.list[+b.dataset.li];
-      if (x.name) $('fName').value = x.name; $('fPlate').value = x.plate || ''; if (x.phone) $('fPhone').value = x.phone;
-      if (x.model && [...$('fModel').options].some(o => o.value === x.model)) $('fModel').value = x.model;
-      $('fLres').innerHTML = '<p class="dnote">入れました。内容をお客様に確かめてください。</p>'; $('fLq').value = '';
-    });
-  } catch (e) { $('fLres').innerHTML = '<p class="dnote">' + esc(e.message.replace(/^パスワード:/, '')) + '</p>'; }
-}
-$('fLgo').onclick = ledgerSearch;
-$('fLq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ledgerSearch(); } });
+/* 顧客台帳(移行期間だけ): 探して入れる・修正する(ledger.js) */
+LedgerUI({ q: 'fLq', go: 'fLgo', res: 'fLres', call: dcall, search: 'deskLedger', edit: 'deskLedgerEdit', esc, noteCls: 'dnote',
+  fill: x => { $('fName').value = x.label; $('fPlate').value = x.plate || ''; if (x.phone) $('fPhone').value = x.phone; if (x.model && [...$('fModel').options].some(o => o.value === x.model)) $('fModel').value = x.model; } });
 function openForm(chg) {
   fMode = chg || null; fPick = null;
   $('fTitle').textContent = chg ? '日時を変更する' : '電話の予約を入れる';
