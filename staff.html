@@ -822,10 +822,12 @@ function openForm(chg, date, time) {
   $('fGo').textContent = chg ? 'この日時に変更する' : 'この内容で入れる';
   $('fSlots').innerHTML = '<span class="dnote">日付を選ぶと空き時間が出ます</span>';
   $('dBg').hidden = false; $('dForm').hidden = false; $('dForm').scrollTop = 0;
+  // 吹き出しの時間は普通車の時間なので、最初の車種が大型車なら普通車にしておく
+  if (time && curLarge()) { const m = D.models.find(m => !m.large); if (m) $('fModel').value = m.name; }
   if (chg || date) {
     const pr = loadSlots(), find = () => time && $('fSlots').querySelector(`[data-s="${time}"]:not([disabled])`);
     const b0 = find(); // カレンダーで分かっている空きがすぐ出るので、待たずに押さえる
-    if (b0) b0.click(); else if (time) pr.then(() => { const b = find(); if (b) b.click(); else alert(time + ' はいま埋まりました。別の時間を選んでください。'); });
+    if (b0) b0.click(); else if (time) pr.then(() => { const b = find(); if (b) b.click(); else alert(time + '〜 はいま選べません(たった今埋まったか、選んだ車種では入らない時間です)。別の時間を選んでください。'); });
   }
 }
 function closeForm() { holdRelease(); $('dBg').hidden = true; $('dForm').hidden = true; }
@@ -845,7 +847,7 @@ $('fClose').onclick = closeForm; $('dBg').onclick = closeForm;
 /* 空き時間: すぐ出す(覚えている分・カレンダーの空き)→ 裏で最新を取って出し直す。普通車・大型車の両方を1回で取る */
 const slotCache = {};
 const curLarge = () => !!(D.models.find(m => m.name === $('fModel').value) || {}).large;
-let fPending = '';
+let fPending = '', pickSeq = 0;
 function renderSlots(d, list, closed, quick) {
   if (closed) { $('fSlots').innerHTML = '<span class="dnote">休業日です</span>'; return; }
   const held = fHold && fHold.date === d ? fHold.start : (fMode ? fPick : fPending);
@@ -871,13 +873,15 @@ async function pickTime(d, b) {
   const s = b.dataset.s, large = curLarge();
   if (fMode) { fPick = s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
   if (fHold && fHold.start === s && fHold.date === d && fHold.large === large) return;
+  const seq = ++pickSeq; // 続けて押したときは、最後に押した時間だけを使う
   fPending = s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   $('fHold').hidden = false; $('fHold').className = 'fhold'; $('fHold').textContent = s + '〜 を仮押さえしています…';
   try {
     const h = await api({ action: 'deskHold', date: d, start: s, large, prev: fHold ? fHold.token : '' });
+    if (seq !== pickSeq) return; // もう別の時間を押している(サーバーでは新しい方だけが残る)
     fHold = Object.assign(h, { large, endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); fPick = h.start; fPending = ''; holdShow();
     if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
-  } catch (e) { fHold = null; fPending = ''; fPick = null; $('fHold').hidden = true; alert(e.message.replace(/^パスワード:/, '')); delete slotCache[d]; loadSlots(); }
+  } catch (e) { if (seq !== pickSeq) return; fHold = null; fPending = ''; fPick = null; $('fHold').hidden = true; alert(e.message.replace(/^パスワード:/, '')); delete slotCache[d]; loadSlots(); }
 }
 $('fDate').onchange = () => { holdRelease(); fPick = null; loadSlots(); };
 // 車種を変えたとき: 普通車⇔大型車で長さが変わるなら、同じ時間で押さえ直す(入らなければ知らせる)
