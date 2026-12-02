@@ -204,11 +204,13 @@ body.desk .dnav,body.desk #print{display:none}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .mgrid .wd{padding:2px 0;text-align:center;font-size:11px;font-weight:600;color:var(--sub)}
 .mgrid .wd.sun{color:#c0503c}.mgrid .wd.sat{color:#4a72b0}
-.mday{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;padding:5px 0;border:0;border-radius:10px;background:var(--soft);font:inherit;color:var(--ink);cursor:pointer}
+.mday{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;padding:5px 0;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font:inherit;color:var(--ink);cursor:pointer}
 .mday b{font-size:14px;line-height:1.2}.mday small{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--sub)}
-.mday.few{background:#fdf1dd}.mday.few small{color:#9a5300}
-.mday.full{background:#fbe6e2}.mday.full small{color:#a8331f}
-.mday.cl{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}.mday.cl small{color:var(--mute)}
+.mday.few{background:#fde6c4;box-shadow:none}.mday.few small{color:#9a5300}
+.mday.full{background:#f6c9c1;box-shadow:none}.mday.full small{color:#a8331f}
+.mday.cl{background:#cfcdc8;box-shadow:none;color:#55524c}.mday.cl small{color:#55524c}
+.mlegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:12px;color:var(--sub)}
+.mlegend i{display:inline-block;width:12px;height:12px;margin-right:4px;border-radius:3px;vertical-align:-1px;box-shadow:inset 0 0 0 1px var(--line)}
 .mday.past{opacity:.45}.mday.today{box-shadow:inset 0 0 0 2px var(--ink)}.mday.sel{background:var(--ink);color:#fff}.mday.sel small{color:#ddd}
 .dcount{margin:18px 4px 0;font-size:12.5px;color:var(--sub)}
 .dday{margin-top:18px}
@@ -280,6 +282,7 @@ body.desk .dnav,body.desk #print{display:none}
     <div class="dcard mcard" id="mCard">
       <div class="mhead"><button type="button" class="mnav" id="mPrev" aria-label="前の月">‹</button><div><b id="mLabel"></b><span id="mTotal"></span></div><button type="button" class="mnav" id="mNext" aria-label="次の月">›</button></div>
       <div class="mgrid" id="mGrid"></div>
+      <div class="mlegend"><span><i style="background:#fff"></i>予約なし</span><span><i style="background:#fde6c4"></i>予約あり</span><span><i style="background:#f6c9c1"></i>満席</span><span><i style="background:#cfcdc8"></i>休業日</span></div>
       <div class="mtip" id="mTip" hidden></div>
       <p class="mfree" id="mFree" hidden></p>
       <p class="dnote" style="margin:8px 2px 0">数字は「予約数 / 受けられる数」(普通車で数えた目安。大型車は1台で枠を多く使います)。過ぎた日は予約数だけ。<b>日にちを押すと空き時間が出て、時間を選ぶとその枠を10分間押さえたまま予約を入れられます</b>(その日の予約は下に並びます)。</p>
@@ -731,7 +734,7 @@ async function drawMonth(ym) {
   for (let i = 0; i < first; i++) h += '<div></div>';
   for (let i = 1; i <= last; i++) {
     const ds = mYm + '-' + pad(i), v = d.days[ds] || { n: 0, cap: 0 };
-    const cls = v.closed ? 'cl' : v.cap && v.n >= v.cap ? 'full' : v.cap && v.n / v.cap >= 0.8 ? 'few' : '';
+    const cls = v.closed ? 'cl' : v.cap && v.n >= v.cap ? 'full' : v.n > 0 ? 'few' : ''; // 白=予約なし / オレンジ=予約あり / 赤=満席 / グレー=休業日
     h += `<button type="button" class="mday ${cls} ${ds < D.today ? 'past' : ''} ${ds === D.today ? 'today' : ''} ${ds === mSel ? 'sel' : ''}" data-md="${ds}" aria-label="${dJa2(ds)} ${v.closed ? '休業日' : '予約' + v.n + '件 / ' + v.cap + '件'}"><b>${i}</b><small>${v.closed ? '休' + (v.n ? ' ' + v.n + '件' : '') : ds < D.today ? v.n + '件' : v.n + '/' + v.cap}</small></button>`;
   }
   $('mGrid').innerHTML = h;
