@@ -737,6 +737,9 @@ document.querySelectorAll('.vtabs [data-v]').forEach(b => b.onclick = () => setV
 let D = null, DLIST = [];
 const dJa2 = d => { const a = d.split('-'); return (+a[1]) + '/' + (+a[2]) + '(' + WD[new Date(+a[0], a[1] - 1, +a[2]).getDay()] + ')'; };
 const dcall = (action, data) => waiting(api(Object.assign({ action }, data || {})));
+/** 予約を入れた・変えた・取り消したとき、いま見ている月と一覧も一緒に返してもらう(読み直しを待たずに画面を更新) */
+const backOf = () => ({ ym: mYm || '', from: $('dFrom').value || '', to: $('dTo').value || '', q: $('dQ').value.trim() });
+function applyBack(r) { Object.keys(MC).forEach(k => delete MC[k]); Object.keys(DAYC).forEach(k => delete DAYC[k]); /* 先読みしていた月・日は古くなるので捨てる */ const b = r && r.back; if (!b) return false; if (b.res) deskList(b.res); else deskList().catch(() => {}); if (b.month) drawMonth(b.month.ym, b.month); else drawMonth(); return true; }
 /* 月の予約状況(日ごとの 予約数 / 受けられる数) */
 let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {}, tipTimer = null, tipSwitch = null, tipIn = false, tipDay = '';
 // 空き時間の吹き出しの上にカーソルがある間は閉じない
@@ -846,7 +849,7 @@ async function deskList(preset) {
     const r = DLIST.find(x => x.id === b.dataset.cx);
     if (!confirm(`${r.name} 様の ${dJa2(r.date)} ${r.start} のご予約を取り消しますか?\n${r.email ? 'お客様にキャンセルのメールが届きます。' : ''}空いた枠はキャンセル待ちの方へご案内します。`)) return;
     b.disabled = true;
-    try { await dcall('deskCancel', { id: r.id }); await deskList(); drawMonth(); } catch (e) { alert(e.message.replace(/^パスワード:/, '')); b.disabled = false; }
+    try { const x = await dcall('deskCancel', { id: r.id, back: backOf() }); if (!applyBack(x)) { await deskList(); drawMonth(); } } catch (e) { alert(e.message.replace(/^パスワード:/, '')); b.disabled = false; }
   });
 }
 $('dGo').onclick = () => {
@@ -951,9 +954,9 @@ $('fGo').onclick = async () => {
   if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim())) return alert('お名前と車両ナンバーを入れてください');
   const send = async force => {
     try {
-      if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force});
+      if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force, back: backOf() });
       const sv0 = $('fStaff').value, st = sv0 === '' ? null : D.staff[+sv0];
-      return await dcall('deskReserve', { holdToken: fHold ? fHold.token : '', date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
+      return await dcall('deskReserve', { back: backOf(), holdToken: fHold ? fHold.token : '', date: $('fDate').value, start: fPick, model: $('fModel').value, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), plate: $('fPlate').value.trim(), custEmail: $('fMail').value.trim(), memo: $('fMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
     } catch (e) {
       const m = e.message.replace(/^MONTH:/, '');
       if (!force && /前のご予約を取り消して/.test(m)) { if (await askReplace(m, dJa2($('fDate').value) + ' ' + fPick + '〜', [$('fName').value.trim() ? $('fName').value.trim() + ' 様' : '', $('fPlate').value.trim()].filter(Boolean).join(' ・ '))) return send(true); return; } // 同じお車の予約は入れ替え
@@ -965,8 +968,9 @@ $('fGo').onclick = async () => {
   try {
     const r = await send(false); if (!r) return;
     fHold = null; closeForm();
+    const shown = applyBack(r); // 画面は先に新しくしておく
     alert((fMode ? '日時を変更しました' : '予約を入れました。') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
-    await deskList(); drawMonth();
+    if (!shown) { await deskList(); drawMonth(); }
   } catch (e) { alert(e.message.replace(/^パスワード:/, '')); }
   finally { $('fGo').disabled = false; }
 };
