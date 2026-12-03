@@ -36,8 +36,18 @@
     const note = t => `<p class="${o.noteCls || ''}" style="margin:6px 0 0">${t}</p>`;
     /** 予約に入れるお名前: 法人と個人の両方があれば「法人名 個人名」 */
     /** 担当スタッフの選択肢から、名前が同じものを選ぶ(空白の有無は気にしない) */
-    const sameName = (a, b) => String(a || '').replace(/[\s　]/g, '') === String(b || '').replace(/[\s　]/g, '');
-    o.pickStaff = o.pickStaff || ((sel, name) => { if (!sel || !name) return false; const op = [...sel.options].find(op => sameName(op.textContent.replace(/^.*・\s*/, ''), name)); if (op) sel.value = op.value; return !!op; });
+    // 担当スタッフの名前をそろえて比べる(空白・全角半角・よくある字の違い 髙=高 齋=斉 など・「さん」は気にしない)
+    const VAR = { '髙': '高', '﨑': '崎', '嵜': '崎', '齋': '斉', '齊': '斉', '斎': '斉', '邊': '辺', '邉': '辺', '濱': '浜', '濵': '浜', '澤': '沢', '嶋': '島', '櫻': '桜', '廣': '広', '德': '徳', '冨': '富', '眞': '真' };
+    const nk = v => String(v || '').normalize('NFKC').replace(/[\s　]/g, '').replace(/(さん|様|氏)$/, '').replace(/./gu, ch => VAR[ch] || ch);
+    /** 担当スタッフの選択肢から選ぶ: 同じ名前 → なければ、名字だけ/フルネームの違い(頭が同じ)で1人に決まるとき */
+    o.pickStaff = o.pickStaff || ((sel, name) => {
+      if (!sel || !name) return false;
+      const want = nk(name), ops = [...sel.options].filter(op => op.value !== '').map(op => ({ op, k: nk(op.textContent.replace(/^.*・\s*/, '')) })).filter(x => x.k);
+      let hit = ops.filter(x => x.k === want);
+      if (!hit.length) hit = ops.filter(x => want.indexOf(x.k) === 0 || x.k.indexOf(want) === 0);
+      if (hit.length !== 1) return false; // 見つからない・同じ名字が2人以上いるときは選ばない
+      sel.value = hit[0].op.value; return true;
+    });
     const label = x => (x.company && x.name) ? x.company + ' ' + x.name : (x.name || x.company || x.kana || x.companyKana || '');
     let list = [], cur = { q: '', page: 0, pages: 1, total: 0 };
     function draw() {
