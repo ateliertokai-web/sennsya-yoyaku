@@ -6,6 +6,9 @@
 .lrow .lpick{flex:1;display:block;padding:9px 12px;border:0;border-radius:10px;background:#fff;text-align:left;font:inherit;font-size:13.5px;line-height:1.5;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
 .lrow .lpick small{color:#6e6e73}
 .lrow .ledit{flex:none;padding:0 12px;border:0;border-radius:10px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:#1d1d1f;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
+.lpager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12.5px;color:#6e6e73}
+.lpager .lpg{min-height:36px;padding:0 12px;border:0;border-radius:99px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:#1d1d1f;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
+.lpager .lpg:disabled{opacity:.35;cursor:default}
 .lform{margin-top:6px;padding:10px 12px 12px;border-radius:10px;background:#fff;box-shadow:0 0 0 1.5px #b8954a}
 .lform .lg{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
 .lform label{display:block;margin:8px 0 3px;font-size:12px;font-weight:600;color:#6e6e73}
@@ -24,9 +27,11 @@
     const sameName = (a, b) => String(a || '').replace(/[\s　]/g, '') === String(b || '').replace(/[\s　]/g, '');
     o.pickStaff = o.pickStaff || ((sel, name) => { if (!sel || !name) return false; const op = [...sel.options].find(op => sameName(op.textContent.replace(/^.*・\s*/, ''), name)); if (op) sel.value = op.value; return !!op; });
     const label = x => (x.company && x.name) ? x.company + ' ' + x.name : (x.name || x.company || x.kana || x.companyKana || '');
-    let list = [];
+    let list = [], cur = { q: '', page: 0, pages: 1, total: 0 };
     function draw() {
-      res.innerHTML = list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><b>${esc(label(x))}</b> <small>${esc([x.companyKana, x.kana].filter(Boolean).join(' / '))}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}${x.staff ? ' ・ 担当 ' + esc(x.staff) : ''}</small></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('');
+      const pager = cur.pages > 1 ? `<div class="lpager"><button type="button" class="lpg" data-pg="-1" ${cur.page <= 0 ? 'disabled' : ''}>‹ 前の10件</button><span>全${cur.total}件中 ${cur.page * 10 + 1}〜${Math.min(cur.total, cur.page * 10 + 10)}件</span><button type="button" class="lpg" data-pg="1" ${cur.page >= cur.pages - 1 ? 'disabled' : ''}>次の10件 ›</button></div>` : '';
+      res.innerHTML = (cur.pages > 1 ? pager : '') + list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><b>${esc(label(x))}</b> <small>${esc([x.companyKana, x.kana].filter(Boolean).join(' / '))}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}${x.staff ? ' ・ 担当 ' + esc(x.staff) : ''}</small></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('') + pager;
+      res.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => search(cur.page + +b.dataset.pg));
       res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = list[+b.dataset.li]; o.fill(Object.assign({ label: label(x) }, x)); const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
       res.querySelectorAll('[data-le]').forEach(b => b.onclick = () => editor(+b.dataset.le));
     }
@@ -49,17 +54,19 @@
         catch (e) { alert(e.message); }
       };
     }
-    async function search() {
-      const q = $(o.q).value.trim(); if (!q) return;
+    async function search(page) {
+      // page を指定したときは、前と同じ言葉で次・前のページ(10件ずつ)
+      const q = typeof page === 'number' ? cur.q : $(o.q).value.trim(); if (!q) return;
       res.innerHTML = note('探しています…');
       try {
-        const r = await o.call(o.search, { q });
-        if (r.more) { list = []; res.innerHTML = note(r.more + '件見つかりました。数字をもう1けた足すか、フリガナを長くして、しぼってください。'); return; }
-        list = r.list; if (!list.length) { res.innerHTML = note('見つかりませんでした。お客様に伺って入力してください。'); return; }
+        const r = await o.call(o.search, { q, page: typeof page === 'number' ? page : 0 });
+        if (r.more) { list = []; res.innerHTML = note(r.more + '件見つかりました。数字をもう1けた足すか、フリガナを長くして、しぼってください。'); return; } // 古いサーバーのとき
+        list = r.list; cur = { q, page: r.page || 0, pages: r.pages || 1, total: r.total || list.length };
+        if (!list.length) { res.innerHTML = note('見つかりませんでした。お客様に伺って入力してください。'); return; }
         draw();
       } catch (e) { res.innerHTML = note(esc(String(e.message).replace(/^パスワード:/, ''))); }
     }
-    $(o.go).onclick = search;
+    $(o.go).onclick = () => search();
     $(o.q).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
     return { reset() { $(o.q).value = ''; res.innerHTML = ''; list = []; } };
   };
