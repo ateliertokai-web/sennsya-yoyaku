@@ -964,7 +964,7 @@ $('fGo').onclick = async () => {
   try {
     const r = await send(false); if (!r) return;
     fHold = null; closeForm();
-    alert((fMode ? '日時を変更しました' : '予約を入れました。\n予約番号: ' + r.no + '\nお客様に予約番号をお伝えください。') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
+    alert((fMode ? '日時を変更しました' : '予約を入れました。') + (r.replaced && r.replaced.length ? '\n前のご予約(' + r.replaced.join('、') + ')は取り消しました。' : ''));
     await deskList(); drawMonth();
   } catch (e) { alert(e.message.replace(/^パスワード:/, '')); }
   finally { $('fGo').disabled = false; }
