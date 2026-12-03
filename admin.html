@@ -613,7 +613,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 <script src="manual.js?v=20261203-7"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
-<script src="ledger.js?v=20261203-6"></script>
+<script src="ledger.js?v=20261204-1"></script>
 <script src="replace.js?v=20261203-1"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
   <div class="poled-in">
@@ -1482,7 +1482,7 @@ async function readLedgerCsv(file) {
   const head = (rows.shift() || []).map(h => h.normalize('NFKC').trim().replace(/[\s_＿.]/g, '').toUpperCase()); // 「登録ＮＯ.＿漢字」→「登録NO漢字」
   // 決めた5つの列だけを読む。ほかの列(住所・電話番号・法人名など)は読み込まずに捨てる
   const col = n => head.indexOf(n);
-  const ix = { name: col('お客様名'), plate: col('登録NO漢字'), model: col('車名'), staff: col('担当スタッフ名'), kana: col('任意項目1'), company: -1, companyKana: -1, phone: -1 };
+  const ix = { name: col('お客様名'), plate: col('登録NO漢字'), model: col('車名'), staff: (k => k >= 0 ? k : head.findIndex(h => /担当/.test(h)))(col('担当スタッフ名')) /* 「担当スタッフ名」がなければ「担当」を含む列 */, kana: col('任意項目1'), company: -1, companyKana: -1, phone: -1 };
   if (ix.name < 0 || ix.plate < 0) throw new Error('1行目の見出しに「お客様名」と「登録ＮＯ.＿漢字」の列が見つかりません。見出し: ' + head.slice(0, 10).join('、'));
   const get = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   return { cols: ix, rows: rows.filter(r => r.some(v => String(v).trim())).map(r => ({ name: get(r, ix.name), kana: get(r, ix.kana), company: get(r, ix.company), companyKana: get(r, ix.companyKana), plate: get(r, ix.plate), model: get(r, ix.model), phone: get(r, ix.phone), staff: get(r, ix.staff) })).filter(r => r.plate && (r.name || r.kana || r.company)) };

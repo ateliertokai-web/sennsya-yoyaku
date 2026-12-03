@@ -333,7 +333,7 @@ body.desk .dnav,body.desk #print{display:none}
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="config.js"></script>
-<script src="ledger.js?v=20261203-6"></script>
+<script src="ledger.js?v=20261204-1"></script>
 <script src="replace.js?v=20261203-1"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先。お客様画面・管理画面と同じ) */
@@ -897,7 +897,7 @@ function holdShow() {
   };
   el.hidden = false; tick(); fHoldTimer = setInterval(tick, 1000);
 }
-function holdRelease() { if (fHold) { const t = fHold.token; fHold = null; api({ action: 'deskHoldRelease', token: t }).catch(() => {}); } clearInterval(fHoldTimer); $('fHold').hidden = true; }
+function holdRelease() { if (fHold) { const h0 = fHold; fHold = null; (h0.pending ? h0.pending.then(h => h.token) : Promise.resolve(h0.token)).then(t => t && api({ action: 'deskHoldRelease', token: t })).catch(() => {}); } clearInterval(fHoldTimer); $('fHold').hidden = true; }
 $('fClose').onclick = closeForm; $('dBg').onclick = closeForm;
 /* 空き時間: すぐ出す(覚えている分・カレンダーの空き)→ 裏で最新を取って出し直す。普通車・大型車の両方を1回で取る */
 const slotCache = {};
@@ -930,19 +930,23 @@ async function pickTime(d, b) {
   if (fHold && fHold.start === s && fHold.date === d && fHold.large === large) return;
   const seq = ++pickSeq; // 続けて押したときは、最後に押した時間だけを使う
   fPending = s; $('fSlots').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-  $('fHold').hidden = false; $('fHold').className = 'fhold'; $('fHold').textContent = s + '〜 を仮押さえしています…';
+  // 押したらすぐ「仮押さえ中」と出して入力へ進める(サーバーの返事は裏で待つ。取れなかったときだけ戻して知らせる)
+  const prevTok = fHold && !fHold.pending ? fHold.token : '', endAt = Date.now() + 10 * 60000 - 5000;
+  const pr = api({ action: 'deskHold', date: d, start: s, large, prev: prevTok });
+  fHold = { date: d, start: s, large, token: '', endAt, pending: pr }; fPick = s; holdShow();
+  if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
   try {
-    const h = await api({ action: 'deskHold', date: d, start: s, large, prev: fHold ? fHold.token : '' });
+    const h = await pr;
     if (seq !== pickSeq) return; // もう別の時間を押している(サーバーでは新しい方だけが残る)
-    fHold = Object.assign(h, { large, endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); fPick = h.start; fPending = ''; holdShow();
-    if (!$('fName').value) setTimeout(() => ($('fLedger').hidden ? $('fName') : $('fLq')).focus(), 50);
-  } catch (e) { if (seq !== pickSeq) return; fHold = null; fPending = ''; fPick = null; $('fHold').hidden = true; alert(e.message.replace(/^パスワード:/, '')); delete slotCache[d]; loadSlots(); }
+    fHold = Object.assign(h, { large, endAt }); fPick = h.start; fPending = ''; holdShow();
+  } catch (e) { if (seq !== pickSeq) return; fHold = null; fPending = ''; fPick = null; $('fHold').hidden = true; $('fSlots').querySelectorAll('button').forEach(x => x.classList.remove('on')); alert(e.message.replace(/^パスワード:/, '')); delete slotCache[d]; loadSlots(); }
 }
 $('fDate').onchange = () => { holdRelease(); fPick = null; loadSlots(); };
 // 車種を変えたとき: 普通車⇔大型車で長さが変わるなら、同じ時間で押さえ直す(入らなければ知らせる)
 $('fModel').onchange = async () => {
   const large = curLarge();
   loadSlots(); // 両方の時間を覚えているので、すぐ出し直す
+  if (fHold && fHold.pending) { try { await fHold.pending; } catch (e) { return; } } // 押さえの返事を待ってから
   if (fHold && fHold.large !== large && !fMode) {
     const d = fHold.date, s = fHold.start;
     try { const h = await api({ action: 'deskHold', date: d, start: s, large, prev: fHold.token }); fHold = Object.assign(h, { large, endAt: Date.now() + (h.minutes || 10) * 60000 - 5000 }); holdShow(); }
@@ -952,6 +956,7 @@ $('fModel').onchange = async () => {
 $('fGo').onclick = async () => {
   if (!fPick) return alert('開始時間を選んでください');
   if (!fMode && (!$('fName').value.trim() || !$('fPlate').value.trim())) return alert('お名前と車両ナンバーを入れてください');
+  if (fHold && fHold.pending) { try { await waiting(fHold.pending); } catch (e) { return; } if (!fPick) return; } // 仮押さえの返事がまだなら待つ
   const send = async force => {
     try {
       if (fMode) return await dcall('deskChange', { id: fMode.id, date: $('fDate').value, start: fPick, force , replace: force, back: backOf() });
