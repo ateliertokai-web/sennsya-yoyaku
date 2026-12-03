@@ -333,7 +333,7 @@ body.desk .dnav,body.desk #print{display:none}
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="config.js"></script>
-<script src="ledger.js?v=20261203-5"></script>
+<script src="ledger.js?v=20261203-6"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先。お客様画面・管理画面と同じ) */
 const API = (window.WASH_CONFIG && window.WASH_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbzHj9e15-2k4kkNa63ctM0P2KBXVbKfzGJGvhBNKXl0Er2u5_75qR7Kmev8Z0TzTdcg/exec';
@@ -837,7 +837,7 @@ async function deskList(preset) {
   $('dList').innerHTML = DLIST.length ? `<p class="dcount">${q ? '「' + esc(q) + '」で ' : ''}${DLIST.length}件</p>` + Object.keys(by).map(d => `<section class="dday"><h4>${dJa2(d)}<span>${by[d].length}件</span></h4><div class="list">` + by[d].map(r =>
     `<div class="dit"><div class="tm">${r.start}<small>〜${r.end}</small></div><div><div class="nm">${esc(r.name)} 様${r.large ? '<span class="dtag l">大型</span>' : ''}${r.status === '保留' ? '<span class="dtag w">キャンセル待ちの案内中</span>' : ''}${r.source === '管理画面' ? '<span class="dtag ph">電話など</span>' : ''}</div>`
     + `<div class="s">${esc(r.model)} ・ ${esc(r.plate)}${r.staff ? ' ・ 担当 ' + esc(r.staff) : ''}</div>`
-    + `<div class="s2">${r.phone ? `<a href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}">${esc(r.phone)}</a> ・ ` : ''}${r.email ? esc(r.email) + ' ・ ' : ''}No.${esc(r.no || '-')}</div>${r.memo ? `<div class="s3">メモ: ${esc(r.memo)}</div>` : ''}</div>`
+    + `<div class="s2">${r.phone ? `<a href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}">${esc(r.phone)}</a> ・ ` : ''}${r.email ? esc(r.email) + ' ・ ' : ''}No.${esc(r.no || '-')}${r.card ? ' ・ カードID ' + esc(r.card) : ''}</div>${r.memo ? `<div class="s3">メモ: ${esc(r.memo)}</div>` : ''}</div>`
     + (r.status === '予約' ? `<div class="acts"><button class="dbtn sub sm" data-ch="${r.id}">日時を変更</button><button class="dbtn danger sm" data-cx="${r.id}">取り消す</button></div>` : '')
     + '</div>').join('') + '</div></section>').join('') : `<p class="empty">${q ? '見つかりませんでした。' : 'この期間の予約はありません。'}</p>`;
   $('dList').querySelectorAll('[data-ch]').forEach(b => b.onclick = () => openForm(DLIST.find(x => x.id === b.dataset.ch)));
