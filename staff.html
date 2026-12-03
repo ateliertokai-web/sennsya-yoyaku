@@ -363,7 +363,7 @@ const fmt = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const addDay = (s, n) => { const d = toD(s); d.setDate(d.getDate() + n); return fmt(d); };
 const toM = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 
-let pw = getPw(), sid = getSid(), cur = null, today = null, busy = false;
+let pw = getPw(), sid = getSid(), cur = null, today = null;
 
 async function api(data, retried) {
   let r;
@@ -381,18 +381,27 @@ async function api(data, retried) {
   return j.data;
 }
 
+/* 予定表: 見た日は覚えておき、前後の日へ移るとすぐ表示してから裏で最新にする(覚えるのは画面を開いている間だけ。端末には残さない) */
+const DAYC = {}; let loadSeq = 0;
+const prefetchDay = d => { if (!d || DAYC[d]) return; api({ date: d }).then(x => { if (!DAYC[x.date]) DAYC[x.date] = x; }).catch(() => {}); };
 async function load(date, quiet) {
-  if (busy) return; busy = true;
+  const my = ++loadSeq;
   if (date) cur = date;
   if (cur) drawHead();
-  if (!$('list').innerHTML) $('list').innerHTML = '<div class="list"><p class="empty">読み込み中…</p></div>';
+  const hit = cur && DAYC[cur];
+  if (hit) draw(hit);
+  else if (!$('list').innerHTML || date) $('list').innerHTML = '<div class="list"><p class="empty">読み込み中…</p></div>';
   try {
-    const d = await (quiet ? api({ date: cur }) : waiting(api({ date: cur })));
+    const d = await (quiet || hit ? api({ date: cur }) : waiting(api({ date: cur })));
+    DAYC[d.date] = d;
+    if (my !== loadSeq) return; // そのあいだに別の日へ移った
     cur = d.date; today = d.today; draw(d);
+    if (!quiet) { prefetchDay(addDay(cur, 1)); prefetchDay(addDay(cur, -1)); }
   } catch (e) {
+    if (my !== loadSeq) return;
     if (/パスワード/.test(e.message)) return logout(e.message);
-    $('list').innerHTML = '<div class="list"><p class="empty">' + esc(e.message) + '</p></div>';
-  } finally { busy = false; }
+    if (!hit) $('list').innerHTML = '<div class="list"><p class="empty">' + esc(e.message) + '</p></div>';
+  }
 }
 
 function drawHead() {
@@ -656,9 +665,10 @@ function draw(d) {
   $('upd').textContent = pad(t.getHours()) + ':' + pad(t.getMinutes()) + ' 更新(1分ごとに自動で更新します)';
 }
 
-function enter() { $('login').hidden = true; $('app').hidden = view !== 'day'; $('head').hidden = false; load(); }
+function enter() { $('login').hidden = true; $('app').hidden = view !== 'day'; $('head').hidden = false; if (view === 'day') load(); }
 function logout(msg) {
   pw = ''; sid = ''; setPw(''); setSid('');
+  Object.keys(DAYC).forEach(k => delete DAYC[k]); loadSeq++; // 見た日の予約(お名前など)は、ログアウトしたら忘れる
   msg = String(msg || '').replace(/^パスワード:/, '');
   $('app').hidden = true; $('deskView').hidden = true; $('head').hidden = true; $('login').hidden = false; $('list').innerHTML = ''; D = null; closeForm && closeForm();
   $('err').hidden = !msg; $('err').textContent = msg || '';
@@ -669,7 +679,10 @@ function logout(msg) {
 $('go').onclick = async () => {
   const v = $('pw').value.trim(); if (!v) return;
   pw = v; sid = $('sid').value.trim().toLowerCase(); $('go').disabled = true; $('err').hidden = true;
-  try { const d = await waiting(api({})); setPw(pw, $('keep').checked); setSid(sid, $('keep').checked); cur = d.date; today = d.today; $('login').hidden = true; $('app').hidden = false; $('head').hidden = false; draw(d); setView(view); }
+  try {
+    if (view === 'desk') { D = null; await deskOpen(); setPw(pw, $('keep').checked); setSid(sid, $('keep').checked); $('login').hidden = true; $('head').hidden = false; setView('desk', true); return; } // 1回の呼び出しでログインの確認も兼ねる
+    const d = await waiting(api({})); setPw(pw, $('keep').checked); setSid(sid, $('keep').checked); cur = d.date; today = d.today; $('login').hidden = true; $('app').hidden = false; $('head').hidden = false; draw(d); setView(view);
+  }
   catch (e) { pw = ''; sid = ''; $('err').hidden = false; $('err').textContent = e.message.replace(/^パスワード:/, ''); }
   finally { $('go').disabled = false; }
 };
@@ -709,13 +722,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && pw
 let view = 'day';
 try { view = localStorage.getItem('wash_staff_view') === 'desk' ? 'desk' : 'day'; } catch (e) {}
 if (/[?&]v=desk/.test(location.search)) view = 'desk'; // 以前の予約スタッフ画面(desk.html)から来たとき
-function setView(v) {
+function setView(v, loaded) {
   view = v; try { localStorage.setItem('wash_staff_view', v); } catch (e) {}
   document.querySelectorAll('.vtabs [data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-selected', b.dataset.v === v); });
   document.body.classList.toggle('desk', v === 'desk');
   $('app').hidden = v !== 'day'; $('deskView').hidden = v !== 'desk';
-  if (v === 'desk') deskOpen().catch(e => { $('dList').innerHTML = '<p class="empty">' + esc(/不明な操作/.test(e.message) ? 'サーバー(Code.gs)の更新が必要です' : e.message) + '</p>'; });
-  else if (cur) load(null, true);
+  if (v === 'desk') { if (!loaded) deskOpen().catch(e => { if (/パスワード/.test(e.message)) return logout(e.message); $('dList').innerHTML = '<p class="empty">' + esc(/不明な操作/.test(e.message) ? 'サーバー(Code.gs)の更新が必要です' : e.message) + '</p>'; }); }
+  else if (cur) load(null, true); else load();
 }
 document.querySelectorAll('.vtabs [data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
 
@@ -727,12 +740,27 @@ const dcall = (action, data) => waiting(api(Object.assign({ action }, data || {}
 let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {}, tipTimer = null, tipSwitch = null, tipIn = false, tipDay = '';
 // 空き時間の吹き出しの上にカーソルがある間は閉じない
 $('mTip').onmouseenter = () => { tipIn = true; clearTimeout(tipTimer); clearTimeout(tipSwitch); }; $('mTip').onmouseleave = () => { tipIn = false; tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 350); };
-async function drawMonth(ym) {
-  mYm = ym || mYm || D.today.slice(0, 7);
-  const a = mYm.split('-').map(Number);
-  $('mLabel').textContent = a[0] + '年' + a[1] + '月'; $('mTotal').textContent = '読み込み中…';
-  let d; try { d = await dcall('deskMonth', { ym: mYm }); } catch (e) { $('mCard').hidden = true; return; } // 古いサーバー
+/* 月の予約状況は覚えておき、すぐ表示してから裏で最新にする(お客様の名前などは入っていない)。前後の月も先に読んでおく */
+const MC = {}, MC_KEY = 'wash_desk_month';
+const saveMonth = ym => { try { if (D && MC[ym] && D.today && ym === topYm()) localStorage.setItem(MC_KEY, JSON.stringify({ init: Object.assign({}, D, { me: null }), month: MC[ym] })); } catch (e) {} };
+const prefetchMonth = ym => { if (MC[ym]) return; api({ action: 'deskMonth', ym }).then(d => { if (!MC[ym]) MC[ym] = d; }).catch(() => {}); };
+const topYm = () => ymAdd(D.today.slice(0, 7), 2); // 最初に出す月: 今月の2か月後
+const ymAdd = (ym, n) => { const a = ym.split('-').map(Number), t = new Date(a[0], a[1] - 1 + n, 1); return t.getFullYear() + '-' + pad(t.getMonth() + 1); };
+async function drawMonth(ym, preset) {
+  mYm = ym || mYm || topYm();
+  const want = mYm, a = want.split('-').map(Number);
+  $('mLabel').textContent = a[0] + '年' + a[1] + '月';
+  if (preset) MC[want] = preset;
+  if (MC[want]) renderMonth(MC[want]); else $('mTotal').textContent = '読み込み中…';
+  if (!preset) {
+    let d; try { d = await (MC[want] ? api({ action: 'deskMonth', ym: want }) : dcall('deskMonth', { ym: want })); } catch (e) { if (!MC[want]) $('mCard').hidden = true; return; } // 古いサーバー
+    MC[want] = d; if (mYm === want) renderMonth(d);
+  }
+  saveMonth(want); prefetchMonth(ymAdd(want, 1)); prefetchMonth(ymAdd(want, -1));
+}
+function renderMonth(d) {
   if (d.ym !== mYm) return;
+  const a = mYm.split('-').map(Number);
   if (d.ledger !== undefined) D.ledger = d.ledger;
   $('mCard').hidden = false;
   let fn = 0, fc = 0; Object.keys(d.days).forEach(k => { if (k >= D.today && !d.days[k].closed) { fn += d.days[k].n; fc += d.days[k].cap; } });
@@ -779,18 +807,32 @@ async function drawMonth(ym) {
     const v = mDays[mSel] || {}; if (mSel >= D.today && !v.closed) openForm(null, mSel); // その日の空き時間から選んで、そのまま入力
   });
 }
-const shiftMonth = n => { const a = mYm.split('-').map(Number), t = new Date(a[0], a[1] - 1 + n, 1); drawMonth(t.getFullYear() + '-' + pad(t.getMonth() + 1)); };
+const shiftMonth = n => drawMonth(ymAdd(mYm, n));
 $('mPrev').onclick = () => shiftMonth(-1); $('mNext').onclick = () => shiftMonth(1);
+const showWho = me => { if (me && (me.name || me.id)) $('who').textContent = me.name ? me.name + ' さん' : me.id; };
 async function deskOpen() {
-  if (!D) D = await dcall('deskInit');
+  if (!D) {
+    let c = null; try { c = JSON.parse(localStorage.getItem(MC_KEY) || 'null'); } catch (e) {}
+    if (c && c.init && c.month && c.month.ym) { D = c.init; MC[c.month.ym] = c.month; mYm = c.month.ym; $('mLabel').textContent = (+mYm.slice(0, 4)) + '年' + (+mYm.slice(5)) + '月'; renderMonth(c.month); $('dList').innerHTML = '<p class="empty">読み込み中…</p>'; }
+    let b = null;
+    try { b = await (c ? api({ action: 'deskBoot' }) : dcall('deskBoot')); }
+    catch (e) { if (!/不明な操作/.test(e.message)) { if (c) D = null; throw e; } } // 古いサーバーのときは、これまでどおり順に読む
+    if (b) {
+      D = b.init; showWho(D.me); mYm = '';
+      if (!$('dFrom').value) { $('dFrom').value = D.today; const t = toD(D.today); t.setMonth(t.getMonth() + 3); $('dTo').value = fmt(t); }
+      drawMonth(b.month.ym, b.month);
+      return deskList(b.res);
+    }
+    D = await dcall('deskInit'); showWho(D.me);
+  }
   drawMonth();
   if (!$('dFrom').value) { $('dFrom').value = D.today; const t = toD(D.today); t.setMonth(t.getMonth() + 3); $('dTo').value = fmt(t); }
   await deskList();
 }
-async function deskList() {
-  $('dList').innerHTML = '<p class="empty">読み込み中…</p>';
+async function deskList(preset) {
   const q = $('dQ').value.trim();
-  DLIST = await dcall('deskRes', { from: $('dFrom').value, to: $('dTo').value, q });
+  if (!preset) $('dList').innerHTML = '<p class="empty">読み込み中…</p>';
+  DLIST = preset || await dcall('deskRes', { from: $('dFrom').value, to: $('dTo').value, q });
   const by = {}; DLIST.forEach(r => (by[r.date] = by[r.date] || []).push(r));
   $('dList').innerHTML = DLIST.length ? `<p class="dcount">${q ? '「' + esc(q) + '」で ' : ''}${DLIST.length}件</p>` + Object.keys(by).map(d => `<section class="dday"><h4>${dJa2(d)}<span>${by[d].length}件</span></h4><div class="list">` + by[d].map(r =>
     `<div class="dit"><div class="tm">${r.start}<small>〜${r.end}</small></div><div><div class="nm">${esc(r.name)} 様${r.large ? '<span class="dtag l">大型</span>' : ''}${r.status === '保留' ? '<span class="dtag w">キャンセル待ちの案内中</span>' : ''}${r.source === '管理画面' ? '<span class="dtag ph">電話など</span>' : ''}</div>`
