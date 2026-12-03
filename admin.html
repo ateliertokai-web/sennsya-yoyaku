@@ -609,11 +609,11 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 </div>
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js"></script>
+<script src="texts.js?v=20261203-1"></script>
 <script src="manual.js?v=20261203-7"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
-<script src="ledger.js?v=20261203-5"></script>
+<script src="ledger.js?v=20261203-6"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
   <div class="poled-in">
     <div class="hrow"><h3 id="polTitle">プライバシーポリシーを編集</h3><button class="btn sub sm" id="polClose">閉じる</button></div>
@@ -762,7 +762,7 @@ async function loadRes() {
   const byDay = {}; list.forEach(r => (byDay[r.date] = byDay[r.date] || []).push(r));
   const today = (G && G.today) || $('from').value;
   const mkBtns = r => r.status === '予約' && r.date <= today && r.mark !== undefined ? `<button class="btn sub sm" data-mk="${r.id}" data-v="来店">${r.mark === '来店' ? '✓ ' : ''}来店</button><button class="btn sub sm" data-mk="${r.id}" data-v="未来店">${r.mark === '未来店' ? '✓ ' : ''}来られず</button>` : '';
-  $('resList').innerHTML = list.length ? `<p class="count">${list.length}件の予約</p>` + Object.keys(byDay).map(d => `<section class="day"><h4>${dJa(d)}<span>${byDay[d].length}件</span></h4><div class="card">` + byDay[d].map(r => `<div class="it"><div class="tm">${r.start}<small>〜${r.end}</small></div><div class="bd"><div class="t">${esc(r.name)}<span class="tag ${r.large ? 'l' : ''}">${r.large ? '大型' : '普通'}</span>${r.status === '保留' ? '<span class="tag w">案内中</span>' : ''}${r.source === '管理画面' ? '<span class="tag ph">電話など</span>' : ''}${r.mark === '来店' ? '<span class="tag ok">来店</span>' : r.mark === '未来店' ? '<span class="tag ng">来られず</span>' : ''}</div><div class="s">${esc(r.model)} ・ ${esc(r.plate)}${r.staff ? ' ・ 担当 ' + esc(r.staff) : ''}</div><div class="s2">${[r.phone, r.email, 'No.' + r.no].filter(Boolean).map(esc).join(' ・ ')}</div>${r.memo ? `<div class="s3">メモ: ${esc(r.memo)}</div>` : ''}</div><div class="acts">${mkBtns(r)}${r.status === '保留' ? `<button class="btn sub sm" data-rs="${r.id}">再送</button>` : ''}${r.status === '予約' && r.date >= today && r.source !== undefined ? `<button class="btn sub sm" data-ch="${r.id}">変更</button>` : ''}<button class="btn danger sm" data-c="${r.id}">取消</button></div></div>`).join('') + '</div></section>').join('') : '<p class="empty">この期間の予約はありません。</p>';
+  $('resList').innerHTML = list.length ? `<p class="count">${list.length}件の予約</p>` + Object.keys(byDay).map(d => `<section class="day"><h4>${dJa(d)}<span>${byDay[d].length}件</span></h4><div class="card">` + byDay[d].map(r => `<div class="it"><div class="tm">${r.start}<small>〜${r.end}</small></div><div class="bd"><div class="t">${esc(r.name)}<span class="tag ${r.large ? 'l' : ''}">${r.large ? '大型' : '普通'}</span>${r.status === '保留' ? '<span class="tag w">案内中</span>' : ''}${r.source === '管理画面' ? '<span class="tag ph">電話など</span>' : ''}${r.mark === '来店' ? '<span class="tag ok">来店</span>' : r.mark === '未来店' ? '<span class="tag ng">来られず</span>' : ''}</div><div class="s">${esc(r.model)} ・ ${esc(r.plate)}${r.staff ? ' ・ 担当 ' + esc(r.staff) : ''}</div><div class="s2">${[r.phone, r.email, 'No.' + r.no, r.card ? 'カードID ' + r.card : ''].filter(Boolean).map(esc).join(' ・ ')}</div>${r.memo ? `<div class="s3">メモ: ${esc(r.memo)}</div>` : ''}</div><div class="acts">${mkBtns(r)}${r.status === '保留' ? `<button class="btn sub sm" data-rs="${r.id}">再送</button>` : ''}${r.status === '予約' && r.date >= today && r.source !== undefined ? `<button class="btn sub sm" data-ch="${r.id}">変更</button>` : ''}<button class="btn danger sm" data-c="${r.id}">取消</button></div></div>`).join('') + '</div></section>').join('') : '<p class="empty">この期間の予約はありません。</p>';
   $('resList').querySelectorAll('[data-rs]').forEach(b => b.onclick = busy(b, async () => {
     if (!confirm('このお客様へ「空きが出ました」の案内メールをもう一度送りますか?')) return;
     await api('adminResend', { id: b.dataset.rs }); alert('送りました');

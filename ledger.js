@@ -48,13 +48,15 @@
       if (hit.length !== 1) return false; // 見つからない・同じ名字が2人以上いるときは選ばない
       sel.value = hit[0].op.value; return true;
     });
+    /** 台帳の担当が人の名前でないもの(レクサス店扱い・レクサステクノ)は「担当不明」として扱う */
+    const staffOf = x => /店扱い|テクノ/.test(String(x.staff || '')) ? '' : (x.staff || '');
     const label = x => (x.company && x.name) ? x.company + ' ' + x.name : (x.name || x.company || x.kana || x.companyKana || '');
     let list = [], cur = { q: '', page: 0, pages: 1, total: 0 };
     function draw() {
       const pager = cur.pages > 1 ? `<div class="lpager"><button type="button" class="lpg" data-pg="-1" ${cur.page <= 0 ? 'disabled' : ''}>‹ 前の10件</button><span>全${cur.total}件中 ${cur.page * 10 + 1}〜${Math.min(cur.total, cur.page * 10 + 10)}件</span><button type="button" class="lpg" data-pg="1" ${cur.page >= cur.pages - 1 ? 'disabled' : ''}>次の10件 ›</button></div>` : '';
-      res.innerHTML = (cur.pages > 1 ? pager : '') + list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><span class="lnm">${esc(label(x))}</span><span class="lkn">${esc([x.companyKana, x.kana].filter(Boolean).join(' / ').normalize('NFKC'))}</span><span class="lline"><span class="lpl">${esc(x.plate)}</span>${x.model ? '<span class="lmd">' + esc(x.model) + '</span>' : ''}${x.staff ? '<span class="lst">担当 ' + esc(x.staff) + '</span>' : ''}</span></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('') + pager;
+      res.innerHTML = (cur.pages > 1 ? pager : '') + list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><span class="lnm">${esc(label(x))}</span><span class="lkn">${esc([x.companyKana, x.kana].filter(Boolean).join(' / ').normalize('NFKC'))}</span><span class="lline"><span class="lpl">${esc(x.plate)}</span>${x.model ? '<span class="lmd">' + esc(x.model) + '</span>' : ''}${staffOf(x) ? '<span class="lst">担当 ' + esc(staffOf(x)) + '</span>' : (x.staff ? '<span class="lst">担当不明</span>' : '')}</span></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('') + pager;
       res.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => search(cur.page + +b.dataset.pg));
-      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = list[+b.dataset.li]; o.fill(Object.assign({ label: label(x) }, x, { phone: '' })); /* 電話番号は台帳から入れない */ const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
+      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = Object.assign({}, list[+b.dataset.li]); x.staff = staffOf(x); o.fill(Object.assign({ label: label(x) }, x, { phone: '' })); /* 電話番号は台帳から入れない */ const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
       res.querySelectorAll('[data-le]').forEach(b => b.onclick = () => editor(+b.dataset.le));
     }
     function editor(i) {

@@ -159,6 +159,10 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 .sgrp{margin:14px 2px 8px;font-size:11.5px;font-weight:600;color:var(--mute);letter-spacing:.1em}
 .sgrp:first-child{margin-top:0}
 .mt.sf{min-height:54px}
+.mt.sf.none b{font-size:13.5px;letter-spacing:0}
+.ctag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:700;vertical-align:2px;background:#f2f1ee;color:#6e6e73}
+.ctag.req{background:#fbe6e2;color:#a8331f}
+.cnote{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#6e6e73}
 .mt.sf b{font-size:15px;letter-spacing:.06em}
 .mt.none b{font-size:13.5px;color:var(--sub);font-weight:600}
 .mt.none.on b{color:#fff}
@@ -402,6 +406,10 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
     <h3 class="sec" data-t="info.staff">担当スタッフ</h3>
     <div class="card fields" style="padding-top:16px"><div id="fStaff" role="radiogroup" aria-label="担当スタッフ"></div></div>
   </div>
+  <div id="cardSec">
+    <h3 class="sec"><label for="fCard" style="all:inherit;display:inline;margin:0;padding:0" data-t="info.card">レクサスオーナーズカードID</label><span class="ctag" id="cardTag"></span></h3>
+    <div class="card fields"><input type="text" id="fCard" autocomplete="off" maxlength="40" aria-describedby="cardNote"><p class="cnote" id="cardNote" data-t="info.cardNote"></p></div>
+  </div>
   <h3 class="sec"><span data-t="info.contact">ご連絡先</span><button type="button" class="link" id="contactEdit" data-t="info.change" hidden>変更</button></h3>
   <div class="card contact-sum" id="contactSum" hidden></div>
   <div class="card fields" id="contactForm">
@@ -526,7 +534,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 </div>
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js"></script>
+<script src="texts.js?v=20261203-1"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -709,7 +717,7 @@ function goInfo(next) {
   contactOpen = !(profile.name && profile.phone && profile.email);
   $('fPlate').value = ''; $('fName').value = profile.name || ''; $('fPhone').value = profile.phone || ''; $('fMail').value = profile.email || '';
   pickCar(selCar); drawContact(); const sl = cfg.staff || [];
-  curStaff = sl.find(x => x.name === profile.staff && (x.store || '') === (profile.staffStore || '')) || null; drawStaff();
+  curStaff = sl.find(x => x.name === profile.staff && (x.store || '') === (profile.staffStore || '')) || null; staffNone = !curStaff && !!profile.card; $('fCard').value = profile.card || ''; drawStaff();
   show('info');
 }
 /** お車を選ぶ。-1 は「別のお車」(入力欄を出す) */
@@ -743,20 +751,27 @@ function updDur() {
   const t = String((cfg.texts || {})['洗車時間'] || '').replace(/\{分\}/g, durOf(curModel));
   setText('durNote', t);
 }
-let curModel = '', curStaff = null; // curStaff = { store, name }(null は指定なし)
+let curModel = '', curStaff = null, staffNone = false; // curStaff = { store, name }(null は未選択)。staffNone = 「担当なし・わからない」を選んだ
 /** 担当スタッフを選ぶタイル(店舗が2つ以上なら店舗ごとに分ける) */
 function drawStaff() {
   const list = (cfg.staff || []).filter(x => x.name);
-  $('staffSec').hidden = !list.length; if (!list.length) { curStaff = null; return; }
+  $('staffSec').hidden = !list.length; if (!list.length) { curStaff = null; staffNone = true; return drawCardTag(); }
   const stores = [...new Set(list.map(x => x.store || ''))], multi = stores.length > 1;
   const isOn = x => !!curStaff && curStaff.name === x.name && (curStaff.store || '') === (x.store || '');
   const tile = (x, i) => `<button type="button" class="mt sf ${isOn(x) ? 'on' : ''}" role="radio" aria-checked="${isOn(x)}" data-si="${i}"><b>${esc(x.name)}</b></button>`;
   let h = '';
   if (multi) stores.forEach(st => { h += `<div class="sgrp">${esc(st || T('info.staffOther'))}</div><div class="sgrid">` + list.map((x, i) => (x.store || '') === st ? tile(x, i) : '').join('') + '</div>'; });
   else h = '<div class="sgrid">' + list.map(tile).join('') + '</div>';
+  // 社員の身内の方・担当者のいないオーナー様など(この場合はカードIDが必須)
+  h += `<div class="sgrid" style="margin-top:8px"><button type="button" class="mt sf none ${staffNone ? 'on' : ''}" role="radio" aria-checked="${staffNone}" data-snone><b>${esc(T('info.staffNone'))}</b></button></div>`;
   $('fStaff').innerHTML = h;
-  $('fStaff').querySelectorAll('[data-si]').forEach(b => b.onclick = () => { curStaff = list[+b.dataset.si]; drawStaff(); });
+  $('fStaff').querySelectorAll('[data-si]').forEach(b => b.onclick = () => { curStaff = list[+b.dataset.si]; staffNone = false; drawStaff(); });
+  $('fStaff').querySelector('[data-snone]').onclick = () => { curStaff = null; staffNone = true; drawStaff(); $('fCard').focus(); };
+  drawCardTag();
 }
+/** カードIDの「必須 / 任意」(担当スタッフを選んだら任意) */
+function drawCardTag() { const req = !curStaff; $('cardTag').textContent = T(req ? 'info.cardReq' : 'info.cardOpt'); $('cardTag').classList.toggle('req', req); }
+const cardNorm = v => String(v || '').normalize('NFKC').replace(/[\s\-‐−ー]/g, '').toUpperCase();
 function setModel(name) {
   curModel = name || '';
   const m = cfg.models.find(m => m.name === curModel);
@@ -798,8 +813,11 @@ $('infoNext').onclick = () => {
     // 店の車種名が変わったときは選び直してもらう
     pickCar(-1); $('fPlate').value = car.plate; return toast(T('info.errModel'), true);
   }
-  if (!curStaff && (cfg.staff || []).some(x => x.name)) { $('staffSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast(T('info.errStaff'), true); }
-  const p = { model: car.model, plate: car.plate, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), email: $('fMail').value.trim(), staff: curStaff ? curStaff.name : '', staffStore: curStaff ? (curStaff.store || '') : '' };
+  const hasStaff = (cfg.staff || []).some(x => x.name), card = cardNorm($('fCard').value);
+  if (!curStaff && !staffNone && hasStaff) { $('staffSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast(T('info.errStaff'), true); }
+  if (card && !/^[0-9A-Z]{4,30}$/.test(card)) { $('cardSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast(T('info.errCardFmt'), true); }
+  if (!curStaff && !card) { $('cardSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('fCard').focus(); return toast(T('info.errCard'), true); } // 担当なし・わからないときはカードIDが必須
+  const p = { model: car.model, plate: car.plate, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), email: $('fMail').value.trim(), staff: curStaff ? curStaff.name : '', staffStore: curStaff ? (curStaff.store || '') : '', card };
   if (!p.model || !p.plate || !p.name || !p.phone || !p.email) { if (!p.name || !p.phone || !p.email) { contactOpen = true; drawContact(); } return toast(T('info.errAll'), true); }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { contactOpen = true; drawContact(); return toast(T('info.errMail'), true); }
   if (selCar < 0) {
@@ -1037,7 +1055,7 @@ async function openSlots(d) {
 $('slotBack').onclick = () => openCal();
 async function doReserve() {
   let r;
-  try { r = await api('reserve', { staff: profile.staff || '', staffStore: profile.staffStore || '', date: pick.date, start: pick.start, name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model }); }
+  try { r = await api('reserve', { card: profile.card || '', staff: profile.staff || '', staffStore: profile.staffStore || '', date: pick.date, start: pick.start, name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model }); }
   catch (e) { if (/月1回|洗車が終わってから/.test(e.message)) refreshBooked(); throw e; }
   mine.push({ no: r.no, date: r.date, start: r.start, end: r.end, model: r.model, plate: profile.plate }); save('wash_mine', mine); monthCache = {};
   booked.add(r.date.slice(0, 7)); activeRes = firstActive(localMine());
@@ -1151,7 +1169,7 @@ function waitBar() {
   else if (W.mode === 'weekdays') { ready = W.months.size > 0 && W.wd.size > 0; sub = ready ? T('wait.wdSummary', { '月': [...W.months].sort().map(ymJa).join('・'), '曜日': [...W.wd].sort().map(i => WD[i]).join('・') }) : T('wait.pickWd'); }
   else { ready = W.months.size > 0; sub = ready ? [...W.months].sort().map(ymJa).join('・') + (W.mode === 'weekend' ? ' の土日' : ' ぜんぶ') : T('wait.pickMonth'); }
   setBar({ main: T('wait.bar'), sub, label: T('wait.add'), disabled: !ready, fn: async () => {
-    const r = await api('waitAdd', { staff: profile.staff || '', staffStore: profile.staffStore || '', name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model, mode: W.mode, ym: [...W.months], wd: [...W.wd], dates: [...W.dates] });
+    const r = await api('waitAdd', { card: profile.card || '', staff: profile.staff || '', staffStore: profile.staffStore || '', name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model, mode: W.mode, ym: [...W.months], wd: [...W.wd], dates: [...W.dates] });
     renderHome(); show('home');
     toast(T('wait.done', { '数': r.days }));
     setTimeout(() => offerPush(), 1200); // 空きが出たらすぐ届くように、通知をおすすめする
