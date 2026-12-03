@@ -5,6 +5,12 @@
   const css = `.lrow{display:flex;gap:6px;margin-top:6px}
 .lrow .lpick{flex:1;display:block;padding:9px 12px;border:0;border-radius:10px;background:#fff;text-align:left;font:inherit;font-size:13.5px;line-height:1.5;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
 .lrow .lpick small{color:#6e6e73}
+.lrow .lnm{font-size:16px;font-weight:700;color:#1d1d1f}
+.lrow .lkn{margin-left:6px;font-size:11.5px;color:#8e8e93}
+.lrow .lline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.lrow .lpl{padding:2px 8px;border-radius:6px;background:#1d1d1f;color:#fff;font-size:14px;font-weight:700;letter-spacing:.02em}
+.lrow .lmd{padding:2px 8px;border-radius:6px;background:#f0e8d6;color:#5c4614;font-size:13.5px;font-weight:700}
+.lrow .lst{font-size:12px;color:#6e6e73}
 .lrow .ledit{flex:none;padding:0 12px;border:0;border-radius:10px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:#1d1d1f;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
 .lpager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12.5px;color:#6e6e73}
 .lpager .lpg{min-height:36px;padding:0 12px;border:0;border-radius:99px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:#1d1d1f;cursor:pointer;box-shadow:0 0 0 1px #e9e8e5}
@@ -19,6 +25,12 @@
 @media (max-width:480px){.lform .lg{grid-template-columns:1fr}}`;
   if (!document.getElementById('ledgerCss')) { const st = document.createElement('style'); st.id = 'ledgerCss'; st.textContent = css; document.head.appendChild(st); }
 
+  /** 車種の選択肢から、台帳の車名に合うものを選ぶ(「NX350h」→「NX」のように頭が同じで一番長いもの) */
+  window.ledgerPickModel = function (sel, model) {
+    const k = v => String(v || '').normalize('NFKC').replace(/[\s　-]/g, '').toUpperCase(), m = k(model); if (!sel || !m) return false;
+    const op = [...sel.options].filter(o => o.value && m.indexOf(k(o.value)) === 0).sort((a, b) => k(b.value).length - k(a.value).length)[0];
+    if (op) sel.value = op.value; return !!op;
+  };
   window.LedgerUI = function (o) {
     const $ = id => document.getElementById(id), esc = o.esc, res = $(o.res);
     const note = t => `<p class="${o.noteCls || ''}" style="margin:6px 0 0">${t}</p>`;
@@ -30,9 +42,9 @@
     let list = [], cur = { q: '', page: 0, pages: 1, total: 0 };
     function draw() {
       const pager = cur.pages > 1 ? `<div class="lpager"><button type="button" class="lpg" data-pg="-1" ${cur.page <= 0 ? 'disabled' : ''}>‹ 前の10件</button><span>全${cur.total}件中 ${cur.page * 10 + 1}〜${Math.min(cur.total, cur.page * 10 + 10)}件</span><button type="button" class="lpg" data-pg="1" ${cur.page >= cur.pages - 1 ? 'disabled' : ''}>次の10件 ›</button></div>` : '';
-      res.innerHTML = (cur.pages > 1 ? pager : '') + list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><b>${esc(label(x))}</b> <small>${esc([x.companyKana, x.kana].filter(Boolean).join(' / '))}</small><br><small>${esc(x.plate)}${x.model ? ' ・ ' + esc(x.model) : ''}${x.phone ? ' ・ ' + esc(x.phone) : ''}${x.staff ? ' ・ 担当 ' + esc(x.staff) : ''}</small></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('') + pager;
+      res.innerHTML = (cur.pages > 1 ? pager : '') + list.map((x, i) => `<div class="lrow"><button type="button" class="lpick" data-li="${i}"><span class="lnm">${esc(label(x))}</span><span class="lkn">${esc([x.companyKana, x.kana].filter(Boolean).join(' / ').normalize('NFKC'))}</span><span class="lline"><span class="lpl">${esc(x.plate)}</span>${x.model ? '<span class="lmd">' + esc(x.model) + '</span>' : ''}${x.staff ? '<span class="lst">担当 ' + esc(x.staff) + '</span>' : ''}</span></button><button type="button" class="ledit" data-le="${i}">修正</button></div>`).join('') + pager;
       res.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => search(cur.page + +b.dataset.pg));
-      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = list[+b.dataset.li]; o.fill(Object.assign({ label: label(x) }, x)); const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
+      res.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { const x = list[+b.dataset.li]; o.fill(Object.assign({ label: label(x) }, x, { phone: '' })); /* 電話番号は台帳から入れない */ const st = x.staff && o.staffSel ? o.pickStaff($(o.staffSel), x.staff) : true; res.innerHTML = note('入れました。内容をお客様に確かめてください。' + (x.staff && !st ? '(担当「' + esc(x.staff) + '」は担当スタッフの一覧にないため、選んでいません)' : '')); $(o.q).value = ''; });
       res.querySelectorAll('[data-le]').forEach(b => b.onclick = () => editor(+b.dataset.le));
     }
     function editor(i) {
