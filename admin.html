@@ -417,7 +417,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
       <label>開始時間</label><div class="rslots" id="rfSlots"><span class="note">日付を選ぶと空き時間が出ます</span></div>
       <div id="rfCust">
         <div class="lsearch" id="rfLedger" hidden>
-          <label for="rfLq" style="margin-top:0">顧客台帳から探す <span class="note">(ナンバーの下4けたまでの数字、名字・法人名のフリガナ、両方でも)</span></label>
+          <label for="rfLq" style="margin-top:0">顧客台帳から探す <span class="note">(ナンバーの下4けた・お名前の漢字かフリガナ。例: 山田 1124)</span></label>
           <div style="display:flex;gap:8px"><input type="search" id="rfLq" placeholder="例: 1234 / ヤマダ / ヤマダ 1234" autocomplete="off"><button type="button" class="btn sm" id="rfLgo" style="min-height:44px">探す</button></div>
           <div class="lres" id="rfLres"></div>
         </div>
@@ -548,8 +548,8 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
     </section>
     <section class="card pad" id="ledgerCard" style="margin-top:16px" hidden>
       <div class="hrow"><h3>顧客台帳(移行期間だけ使う)</h3><span class="count-pill" id="ldCnt"></span></div>
-      <p class="note" style="margin:2px 0 12px">会社のお客様の一覧(CSV)を一時的に取り込むと、スタッフ画面の電話予約で、<b>ナンバーの下4けたまでの数字</b>や<b>名字のフリガナ</b>からお客様を探して、お名前・ナンバーを入れられます。<br><b>最重要の情報として扱います:</b> ログインしたスタッフ・管理者だけが探せる / 一度に出すのは10件ずつ / 探した記録を残す(探した言葉は残さない) / 控え(バックアップ)に入れない / 決めた日が来たら自動で全部消す。管理画面でも一覧は見られません(探して出てきたものだけ、修正・削除できます)。</p>
-      <p class="note" style="margin:0 0 8px">CSV の1行目に見出しが必要です。使う列: <b>お名前</b>(氏名)・<b>フリガナ</b>・<b>法人名</b>・<b>法人名のフリガナ</b>・<b>ナンバー</b>(車両ナンバー・登録番号)・車種(車名)・電話番号・<b>担当スタッフ</b>(お名前か法人名のどちらかと、ナンバーは必ず。ほかは任意)。<b>ほかの列(住所など)は読み込みません。</b>Excel の「CSV」でも「CSV UTF-8」でも読めます。</p>
+      <p class="note" style="margin:2px 0 12px">会社のお客様の一覧(CSV)を一時的に取り込むと、スタッフ画面の電話予約で、<b>ナンバーの下4けたまでの数字</b>や<b>お名前(漢字・フリガナ)</b>からお客様を探して、お名前・ナンバーを入れられます。<br><b>最重要の情報として扱います:</b> ログインしたスタッフ・管理者だけが探せる / 一度に出すのは10件ずつ / 探した記録を残す(探した言葉は残さない) / 控え(バックアップ)に入れない / 決めた日が来たら自動で全部消す。管理画面でも一覧は見られません(探して出てきたものだけ、修正・削除できます)。</p>
+      <p class="note" style="margin:0 0 8px">CSV の1行目に見出しが必要です。使う列: <b>お名前</b>(お客様名・氏名)・<b>ナンバー</b>(登録NO._漢字・車両ナンバー)・車種(車名)・<b>担当スタッフ</b>(担当スタッフ名)。あれば フリガナ・法人名・法人名のフリガナ・電話番号 も使います(お名前か法人名のどちらかと、ナンバーは必ず。ほかは任意)。<b>ほかの列(住所など)は読み込みません。</b>Excel の「CSV」でも「CSV UTF-8」でも読めます。</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="ldFile" accept=".csv,text/csv"><label for="ldUntil" style="margin:0 0 0 6px;display:inline">自動で削除する日</label><input type="date" id="ldUntil" style="max-width:190px"><button class="btn sub sm" id="ldUntilSave" style="min-height:44px" hidden>この日に変更</button></div>
       <p class="note" id="ldPrev" style="margin:10px 0 0"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" id="ldGo" disabled>取り込む(今の台帳と入れ替え)</button><button class="btn danger sm" id="ldDel">顧客台帳をすべて削除</button></div>
@@ -610,7 +610,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js"></script>
-<script src="manual.js?v=20261203-1"></script>
+<script src="manual.js?v=20261203-2"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="ledger.js?v=20261203"></script>
@@ -1478,11 +1478,11 @@ async function readLedgerCsv(file) {
     if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
-  const head = (rows.shift() || []).map(h => h.trim().replace(/\s/g, ''));
+  const head = (rows.shift() || []).map(h => h.normalize('NFKC').trim().replace(/[\s_＿.]/g, '').toUpperCase()); // 「登録ＮＯ.＿漢字」→「登録NO漢字」
   const find = re => head.findIndex(h => re.test(h));
-  const ck = find(/^(法人|会社).*(フリガナ|ふりがな|カナ|かな)/), pk = head.findIndex((h, i) => i !== ck && /(フリガナ|ふりがな|カナ|かな)/.test(h));
+  const ck = find(/^(法人|会社).*(フリガナ|ふりがな|カナ|かな)/), pk = head.findIndex((h, i) => i !== ck && /(フリガナ|ふりがな|カナ|かな)/.test(h) && !/(登録NO|ナンバー|車両番号|登録番号)/.test(h)); // 「登録NO._カナ」はナンバーのかななので使わない
   const sk = find(/(担当|営業)/);
-  const ix = { staff: sk, name: head.findIndex((h, i) => i !== sk && /^(お?名前|氏名|顧客名|お客様名|個人名|使用者名?)$/.test(h)), kana: pk, company: find(/^(法人名?|会社名|法人・会社名|名義)$/), companyKana: ck, plate: find(/(ナンバー|登録番号|車両番号)/), model: find(/^(車種|車名)$/), phone: find(/電話/) };
+  const ix = { staff: sk, name: head.findIndex((h, i) => i !== sk && /^(お?名前|氏名|顧客名|お客様名|個人名|使用者名?)$/.test(h)), kana: pk, company: find(/^(法人名?|会社名|法人・会社名|名義)$/), companyKana: ck, plate: (k => k >= 0 ? k : find(/(ナンバー|登録番号|車両番号|登録NO|車番)/))(find(/^(登録NO|ナンバー|車両番号|登録番号).*漢字/)), model: find(/^(車種|車名)$/), phone: find(/電話/) };
   if (ix.plate < 0 || (ix.name < 0 && ix.kana < 0 && ix.company < 0)) throw new Error('1行目の見出しに「ナンバー」と「お名前」(または「法人名」)の列が見つかりません。見出し: ' + head.slice(0, 8).join('、'));
   const get = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   return { cols: ix, rows: rows.filter(r => r.some(v => String(v).trim())).map(r => ({ name: get(r, ix.name), kana: get(r, ix.kana), company: get(r, ix.company), companyKana: get(r, ix.companyKana), plate: get(r, ix.plate), model: get(r, ix.model), phone: get(r, ix.phone), staff: get(r, ix.staff) })).filter(r => r.plate && (r.name || r.kana || r.company)) };
