@@ -614,6 +614,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="ledger.js?v=20261203-6"></script>
+<script src="replace.js?v=20261203-1"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
   <div class="poled-in">
     <div class="hrow"><h3 id="polTitle">プライバシーポリシーを編集</h3><button class="btn sub sm" id="polClose">閉じる</button></div>
@@ -819,7 +820,7 @@ $('rfGo').onclick = busy($('rfGo'), async () => {
       const sv0 = $('rfStaff').value, st = sv0 === '' ? null : (G.staff || []).filter(x => x.name)[+sv0];
       return await api('adminReserve', { date: $('rfDate').value, start: rfPick, model: $('rfModel').value, name: $('rfName').value.trim(), plate: $('rfPlate').value.trim(), phone: $('rfPhone').value.trim(), custEmail: $('rfMail').value.trim(), memo: $('rfMemo').value.trim(), staff: st ? st.name : '', staffStore: st ? st.store || '' : '', force , replace: force});
     } catch (e) {
-      if (!force && /前のご予約を取り消して/.test(e.message) && confirm(e.message)) return send(true); // 同じお車の予約は入れ替え
+      if (!force && /前のご予約を取り消して/.test(e.message)) { if (await askReplace(e.message, dJa($('rfDate').value) + ' ' + rfPick + '〜', [$('rfName').value.trim() ? $('rfName').value.trim() + ' 様' : '', $('rfPlate').value.trim()].filter(Boolean).join(' ・ '))) return send(true); return; } // 同じお車の予約は入れ替え
       if (!force && /月1回|洗車が終わってから/.test(e.message) && confirm(e.message + '\n\nそれでも入れますか?')) return send(true); // 古いサーバー
       throw e;
     }
