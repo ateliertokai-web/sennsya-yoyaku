@@ -196,7 +196,7 @@ body.desk .dnav,body.desk #print{display:none}
 .dhint{margin:14px 4px 0;padding:10px 14px;border-radius:12px;background:#fdf6ea;color:#5c4210;font-size:13px;line-height:1.6}
 .mday:not(.past):not(.cl){cursor:pointer}
 .mnav{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);font-size:20px;font-weight:700;color:var(--ink);cursor:pointer}
-.mtip{position:fixed;z-index:30;width:280px;padding:10px 12px 12px;border-radius:12px;background:var(--ink);color:#fff;font-size:12.5px;line-height:1.6;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.mtip{position:fixed;z-index:30;width:250px;padding:10px 12px 12px;border-radius:12px;background:var(--ink);color:#fff;font-size:12.5px;line-height:1.6;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .mtip>b{display:block;font-size:13.5px}
 .mtip .tt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mtip .tt button{min-width:62px;min-height:34px;border:0;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
@@ -724,9 +724,9 @@ let D = null, DLIST = [];
 const dJa2 = d => { const a = d.split('-'); return (+a[1]) + '/' + (+a[2]) + '(' + WD[new Date(+a[0], a[1] - 1, +a[2]).getDay()] + ')'; };
 const dcall = (action, data) => waiting(api(Object.assign({ action }, data || {})));
 /* 月の予約状況(日ごとの 予約数 / 受けられる数) */
-let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {}, tipTimer = null;
+let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {}, tipTimer = null, tipSwitch = null, tipIn = false, tipDay = '';
 // 空き時間の吹き出しの上にカーソルがある間は閉じない
-$('mTip').onmouseenter = () => clearTimeout(tipTimer); $('mTip').onmouseleave = () => { tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 200); };
+$('mTip').onmouseenter = () => { tipIn = true; clearTimeout(tipTimer); clearTimeout(tipSwitch); }; $('mTip').onmouseleave = () => { tipIn = false; tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 350); };
 async function drawMonth(ym) {
   mYm = ym || mYm || D.today.slice(0, 7);
   const a = mYm.split('-').map(Number);
@@ -749,17 +749,26 @@ async function drawMonth(ym) {
   mDays = d.days;
   const freeText = ds => { const v = mDays[ds] || {}; if (v.closed) return '休業日'; if (ds < D.today) return '過ぎた日'; const f = v.free || []; return f.length ? '空き(普通車): ' + (f.length > 14 ? f.slice(0, 14).join('・') + ' ほか' + (f.length - 14) + '件' : f.join('・')) : '空きはありません(満席)'; };
   $('mGrid').querySelectorAll('[data-md]').forEach(b => {
-    b.onmouseenter = () => {
-      if (!matchMedia('(hover: hover)').matches) return;
-      clearTimeout(tipTimer); const ds = b.dataset.md, v = mDays[ds] || {}, r = b.getBoundingClientRect(), t = $('mTip');
+    // 吹き出しへ動かす途中でほかの日の上を通っても、すぐには切り替えない(少し止まったら切り替える)
+    const showTip = () => {
+      const ds = b.dataset.md, v = mDays[ds] || {}, r = b.getBoundingClientRect(), t = $('mTip');
       const can = ds >= D.today && !v.closed && (v.free || []).length;
       // 空き時間をボタンで出す。押すと、その時間を仮押さえしてお客様の入力へ
-      t.innerHTML = '<b>' + esc(dJa2(ds)) + '</b>' + (can ? '<div class="tt">' + v.free.map(x => `<button type="button" data-tt="${x}">${x}</button>`).join('') + '</div><small>時間を押すと仮押さえして、お客様の入力に進みます(普通車の時間。大型車は日にちを押して車種を選んでください)</small>' : esc(freeText(ds)));
-      t.hidden = false; t.style.left = Math.min(innerWidth - 290, Math.max(8, r.left)) + 'px';
-      const below = r.bottom + 6, h = t.offsetHeight; t.style.top = (below + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : below) + 'px';
-      t.querySelectorAll('[data-tt]').forEach(x => x.onclick = () => { t.hidden = true; mSel = ds; $('mGrid').querySelectorAll('.mday').forEach(y => y.classList.toggle('sel', y === b)); mFreeShow(ds); deskList().catch(() => {}); openForm(null, ds, x.dataset.tt); });
+      t.innerHTML = '<b>' + esc(dJa2(ds)) + '</b>' + (can ? '<div class="tt">' + v.free.map(x => `<button type="button" data-tt="${x}">${x}</button>`).join('') + '</div><small>押すと仮押さえして入力へ(普通車の時間。大型車は日にちを押して車種を選ぶ)</small>' : esc(freeText(ds)));
+      // 日にちの横に、すき間なく出す(上下の日をふさがない。右半分の日は左側に出す)
+      t.hidden = false; const tw = t.offsetWidth, h = t.offsetHeight, right = r.left + r.width / 2 < innerWidth / 2;
+      let left = right ? r.right - 3 : r.left - tw + 3; if (left + tw > innerWidth - 4 || left < 4) left = Math.min(innerWidth - tw - 4, Math.max(4, r.left));
+      t.style.left = left + 'px'; t.style.top = Math.min(innerHeight - h - 8, Math.max(8, r.top - 6)) + 'px';
+      tipDay = ds;
+      t.querySelectorAll('[data-tt]').forEach(x => x.onclick = () => { t.hidden = true; tipIn = false; mSel = ds; $('mGrid').querySelectorAll('.mday').forEach(y => y.classList.toggle('sel', y === b)); mFreeShow(ds); deskList().catch(() => {}); openForm(null, ds, x.dataset.tt); });
     };
-    b.onmouseleave = () => { tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 250); };
+    b.onmouseenter = () => {
+      if (!matchMedia('(hover: hover)').matches) return;
+      clearTimeout(tipTimer); clearTimeout(tipSwitch);
+      if (tipIn) return; // 吹き出しの上にいる間は切り替えない
+      if (!$('mTip').hidden && tipDay !== b.dataset.md) tipSwitch = setTimeout(showTip, 450); else showTip();
+    };
+    b.onmouseleave = () => { clearTimeout(tipSwitch); tipTimer = setTimeout(() => { if (!tipIn) $('mTip').hidden = true; }, 450); };
   });
   mFreeShow = ds => { $('mFree').hidden = !ds; if (ds) $('mFree').innerHTML = '<b>' + esc(dJa2(ds)) + '</b> ' + esc(freeText(ds)); };
   mFreeShow(mSel && mSel.slice(0, 7) === mYm ? mSel : '');
