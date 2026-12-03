@@ -675,7 +675,7 @@ function applyCfg() {
   const X = cfg.texts || {};
   { // 店舗の電話番号(押すと電話がかけられる)と営業時間。古いサーバーのときは最初の文を出す
     const old = !('お電話案内' in X), tel = old ? '099-263-5665' : (cfg.shopTel || '');
-    const callT = old ? '点検等ご用命の際は、店舗へお電話ください。' : X['お電話案内'], hoursT = old ? '営業時間(受付) 9:30〜17:30\n定休日 毎週月曜日・第1〜第3火曜日(3月・6月・9月は第4火曜日も定休日)' : X['営業時間'];
+    const callT = old ? '点検等ご用命の際は、店舗へお電話ください。' : X['お電話案内'], hoursT = old ? '営業時間(受付) 9:30〜17:30\n定休日 毎週月曜日・火曜日' : X['営業時間'];
     $('shopCall').hidden = !tel && !callT && !hoursT;
     setText('scText', callT); setText('scHours', hoursT);
     $('scTel').hidden = !tel; $('scNum').textContent = tel; $('scTel').href = 'tel:' + tel.replace(/[^0-9+]/g, '');
