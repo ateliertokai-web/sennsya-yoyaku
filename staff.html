@@ -12,6 +12,8 @@
 <link rel="manifest" href="manifest-staff.webmanifest">
 <title>洗車予約 スタッフ</title>
 <style>
+:root{--sat:env(safe-area-inset-top,0px)}
+@media (display-mode:standalone){:root{--sat:calc(max(env(safe-area-inset-top,0px),20px) + 10px)}}
 :root{--ink:#1d1d1f;--sub:#6e6e73;--mute:#a1a1a6;--line:#e9e8e5;--bg:#f5f4f1;--card:#fff;--soft:#f2f1ee;--gold:#d6b46a;--red:#c4412d;--rl:18px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -23,7 +25,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 
 /* ヘッダー */
 .head{position:sticky;top:0;z-index:5;background:rgba(245,244,241,.92);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);box-shadow:0 1px 0 var(--line)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px 4px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:720px;margin:0 auto;padding:calc(12px + var(--sat)) 16px 4px}
 .top h1{display:flex;align-items:center;gap:10px;margin:0;font-size:15px;font-weight:600;letter-spacing:.12em}
 .top h1::before{content:"";width:5px;height:20px;border-radius:3px;background:linear-gradient(#d6b46a,#a8853d)}
 .top h1 small{font-size:11.5px;font-weight:500;color:var(--sub);letter-spacing:.08em}
@@ -87,7 +89,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .sheet{display:none}
 /* スマホ: 印刷の代わりに、A4横の表を画面いっぱいに見せて PDF で保存・共有する */
 .pv{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#2b2b2e;color:#fff}
-.pv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.pv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + var(--sat)) 14px 10px}
 .pv-top b{font-size:14px;letter-spacing:.06em}
 .pv-top button{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;font-weight:600}
 .pv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 10px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -101,7 +103,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .pv-btns button{flex:1;min-height:50px;border:0;border-radius:99px;font:inherit;font-size:15px;font-weight:600}
 .pv-btns .main{background:#d6b46a;color:#1d1d1f}
 .pv-btns .sub{background:rgba(255,255,255,.14);color:#fff}
-@media (max-height:520px){.pv-top{padding:calc(4px + env(safe-area-inset-top)) 14px 4px}.pv-top button{min-height:32px}.pv-hint{display:none}.pv-btns{padding:4px 14px calc(6px + env(safe-area-inset-bottom))}.pv-btns button{min-height:38px;font-size:14px}.pv-body{padding:2px 10px}}
+@media (max-height:520px){.pv-top{padding:calc(4px + var(--sat)) 14px 4px}.pv-top button{min-height:32px}.pv-hint{display:none}.pv-btns{padding:4px 14px calc(6px + env(safe-area-inset-bottom))}.pv-btns button{min-height:38px;font-size:14px}.pv-body{padding:2px 10px}}
 @media print{.pv{display:none!important}}
 
 /* 印刷: A4横のタイムスケジュール(白黒でも読みやすく) */
@@ -163,7 +165,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .btn:disabled{background:#d6d5d1}
 .err{color:var(--red);font-size:13px;margin:10px 2px 0}
 /* 読み込み中のお知らせ(待ち時間が少しあるときだけ出す) */
-.loader{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px 10px 14px;border-radius:18px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:.04em;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.loader{position:fixed;left:0;right:0;top:calc(12px + var(--sat));z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px 10px 14px;border-radius:18px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:.04em;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .loader.show{opacity:1;transform:none}
 .loader i{flex:none;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#d6b46a;border-radius:50%;animation:spin .8s linear infinite}
 .loader small{display:none;font-size:11.5px;font-weight:500;color:#c7c7cc;letter-spacing:.02em}
@@ -234,7 +236,7 @@ body.desk .dnav,body.desk #print{display:none}
 .dtag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:var(--soft);font-size:11px;font-weight:600;line-height:1.75;color:var(--sub);vertical-align:2px}
 .dtag.l{background:#f3ecdc;color:#8a6a2a}.dtag.w{background:#fdecd2;color:#9a5300}.dtag.ph{background:#e8f0fb;color:#2a5590}
 .dsheet-bg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35)}
-#dForm{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:640px;max-height:92vh;margin:0 auto;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+#dForm{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:640px;max-height:min(92vh,calc(100vh - var(--sat) - 16px));margin:0 auto;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
 #dForm .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #dForm h3{margin:0;font-size:17px}
 .dgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}

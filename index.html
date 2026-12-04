@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>洗車予約</title>
 <style>
+:root{--sat:env(safe-area-inset-top,0px)}
+@media (display-mode:standalone){:root{--sat:calc(max(env(safe-area-inset-top,0px),20px) + 10px)}}
 :root{--ink:#1d1d1f;--sub:#6e6e73;--mute:#a1a1a6;--line:#e9e8e5;--bg:#f5f4f1;--card:#fff;--soft:#f2f1ee;--ok:#2f8f63;--few:#e0891c;--red:#c4412d;--r:12px;--rl:18px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -23,7 +25,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
 /* ヘッダー */
-.top{display:flex;align-items:center;gap:12px;padding:calc(22px + env(safe-area-inset-top)) 24px 6px}
+.top{display:flex;align-items:center;gap:12px;padding:calc(22px + var(--sat)) 24px 6px}
 .top::before{content:"";flex:none;width:6px;height:28px;border-radius:3px;background:linear-gradient(#d6b46a,#a8853d)}
 .top h1{margin:0;font-size:16px;line-height:1.35;font-weight:600;letter-spacing:.12em}
 .top p{margin:0;font-size:11.5px;line-height:1.5;color:var(--sub);letter-spacing:.06em}
@@ -112,7 +114,7 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 
 /* 洗車システムについて(下から出るパネル) */
 .about-bg{position:fixed;inset:0;z-index:20;background:rgba(20,20,22,.4);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
-.about{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;flex-direction:column;max-width:480px;max-height:88vh;margin:0 auto;border-radius:22px 22px 0 0;background:var(--bg);box-shadow:0 -10px 40px rgba(0,0,0,.14)}
+.about{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;flex-direction:column;max-width:480px;max-height:min(88vh,calc(100vh - var(--sat) - 24px));margin:0 auto;border-radius:22px 22px 0 0;background:var(--bg);box-shadow:0 -10px 40px rgba(0,0,0,.14)}
 .about::before{content:"";display:block;flex:none;width:36px;height:4px;margin:8px auto 0;border-radius:2px;background:#d6d4cf}
 .about-head{display:flex;align-items:center;justify-content:space-between;flex:none;padding:8px 12px 8px 22px}
 .about-head h3{margin:0;font-size:16px;font-weight:600;color:var(--ink);letter-spacing:.06em}
@@ -319,7 +321,7 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 /* ダイアログ */
 .dlg-bg{position:fixed;inset:0;z-index:40;background:rgba(20,20,22,.45);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
-.dlg{position:fixed;left:16px;right:16px;top:50%;z-index:41;max-width:420px;max-height:calc(100vh - 48px);margin:0 auto;overflow:auto;padding:24px 22px 20px;border-radius:22px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(-50%)}
+.dlg{position:fixed;left:16px;right:16px;top:50%;z-index:41;max-width:420px;max-height:calc(100vh - 48px - var(--sat));margin:0 auto;overflow:auto;padding:24px 22px 20px;border-radius:22px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(-50%)}
 .dlg h3{margin:0 30px 10px 0;font-size:18px;font-weight:600;color:var(--ink);letter-spacing:.04em;line-height:1.5}
 .dlg-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--sub);font-size:22px;line-height:1}
 .dlg-x:hover{background:var(--soft)}
@@ -356,7 +358,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 .danger-link{color:#a8442f!important;text-decoration-color:#e3b4aa!important;font-size:12.5px!important;margin:32px auto 4px!important}
 
 /* 読み込み中のお知らせ(待ち時間が少しあるときだけ出す) */
-.loader{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px 10px 14px;border-radius:18px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:.04em;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.loader{position:fixed;left:0;right:0;top:calc(12px + var(--sat));z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px 10px 14px;border-radius:18px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:.04em;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .loader.show{opacity:1;transform:none}
 .loader i{flex:none;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#d6b46a;border-radius:50%;animation:spin .8s linear infinite}
 .loader small{display:none;font-size:11.5px;font-weight:500;color:#c7c7cc;letter-spacing:.02em}
