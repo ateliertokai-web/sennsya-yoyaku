@@ -392,6 +392,29 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
     <input type="password" id="pw" autocomplete="current-password">
     <button class="btn" id="loginBtn">ログイン</button>
   </div>
+  <div id="otpBox" hidden>
+    <p class="note" style="margin:4px 0 8px">認証アプリ(Google 認証システム・Microsoft Authenticator・WinAuth など)に出ている<b>6桁の数字</b>を入れてください。</p>
+    <label for="otp">6桁の数字</label>
+    <input type="text" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" style="font-size:22px;letter-spacing:.2em;text-align:center">
+    <button class="btn" id="otpBtn">確認してログイン</button>
+    <button type="button" class="linkbtn" id="otpBack">パスワードの入力に戻る</button>
+  </div>
+  <div id="tfaSetup" hidden>
+    <h3 style="margin:4px 0 6px">2段階認証の設定(はじめての1回だけ)</h3>
+    <p class="note" style="margin:0 0 8px">管理画面には、パスワードと<b>認証アプリの6桁</b>の両方が必要です。次の手順で認証アプリに登録してください。</p>
+    <ol class="note" style="margin:0 0 8px;padding-left:20px;line-height:1.7">
+      <li>スマホの認証アプリ(Google 認証システムなど)で、下の QR コードを読み取る。</li>
+      <li>WinAuth など QR が読めないアプリは、「秘密のキー」を貼り付けて登録する(種類は「時間ベース」「6桁」「30秒」)。</li>
+      <li>アプリに出た6桁を入れて「設定してログイン」を押す。</li>
+    </ol>
+    <div id="tfaQr" style="width:180px;height:180px;margin:6px auto;background:#fff"></div>
+    <label>秘密のキー <span class="note">(人に見せないでください。10分以内に設定してください)</span></label>
+    <div style="display:flex;gap:8px"><input type="text" id="tfaKey" readonly style="flex:1;min-width:0;font-family:monospace;font-size:14px"><button type="button" class="btn sm" id="tfaCopy" style="flex:none;width:auto;min-height:44px">コピー</button></div>
+    <label for="tfaOtp">アプリに出た6桁</label>
+    <input type="text" id="tfaOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" style="font-size:22px;letter-spacing:.2em;text-align:center">
+    <button class="btn" id="tfaBtn">設定してログイン</button>
+    <p class="note" style="margin:8px 0 0">スマホをなくしたときに備えて、同じ秘密のキーを2台目(パソコンの WinAuth など)にも登録しておくと安心です。</p>
+  </div>
   <div id="gLogin" hidden>
     <p class="note" style="margin:6px 0 16px">会社の Google アカウントでログインしてください。</p>
     <div id="gBtn" class="gbtn"></div>
@@ -610,11 +633,12 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js?v=20261203-1"></script>
-<script src="manual.js?v=20261203-8"></script>
+<script src="manual.js?v=20261204-1"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="ledger.js?v=20261204-1"></script>
 <script src="replace.js?v=20261203-1"></script>
+<script src="qrcode.js?v=1.4.4"></script>
 <div class="poled" id="polEd" role="dialog" aria-modal="true" aria-labelledby="polTitle" hidden>
   <div class="poled-in">
     <div class="hrow"><h3 id="polTitle">プライバシーポリシーを編集</h3><button class="btn sub sm" id="polClose">閉じる</button></div>
@@ -646,14 +670,14 @@ async function waiting(p) { Loading.start(); try { return await p; } finally { L
 const WD = ['日','月','火','水','木','金','土'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dJa = d => { const a = d.split('-'); return (+a[1]) + '/' + (+a[2]) + '(' + WD[new Date(+a[0], a[1]-1, +a[2]).getDay()] + ')'; };
-let pw = sessionStorage.getItem('wash_admin_pw') || '', email = sessionStorage.getItem('wash_admin_email') || '', G = null;
+let pw = sessionStorage.getItem('wash_admin_pw') || '', email = sessionStorage.getItem('wash_admin_email') || '', tk = sessionStorage.getItem('wash_admin_tk') || '', G = null;
 /* 個人のメールアドレス+パスワードで入っているか(Google ログインのときも、メールアドレスを入れれば使える) */
 const usePw = () => !GA.enabled || !!email;
 
 async function api(action, data) { return waiting(apiRaw(action, data)); }
 async function apiRaw(action, data, retried) {
   let r;
-  const cred = usePw() ? Object.assign({ pw }, email ? { email } : {}) : { idToken: GA.token };
+  const cred = usePw() ? Object.assign({ pw, tk }, email ? { email } : {}) : { idToken: GA.token };
   try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, cred, data || {})) }); }
   catch (e) { throw new Error('通信できませんでした'); }
   const j = await r.json();
@@ -662,7 +686,7 @@ async function apiRaw(action, data, retried) {
       const msg = j.error.slice(6);
       // ログインが切れたときは、まず自動で取り直してもう一度試す
       if (!usePw() && !retried && GA.token && /期限|し直/.test(msg)) { try { await GA.refresh(); return apiRaw(action, data, true); } catch (e) {} }
-      if (usePw()) { pw = ''; email = ''; sessionStorage.removeItem('wash_admin_pw'); sessionStorage.removeItem('wash_admin_email'); }
+      if (usePw()) clearPw();
       else if (GA.enabled) GA.clear();
       showLogin(msg);
       throw new Error(msg);
@@ -680,6 +704,7 @@ async function apiRaw(action, data, retried) {
 function showLogin(msg) {
   $('app').hidden = true; $('tabs').hidden = true; $('logout').hidden = true; $('whoName').textContent = '';
   $('login').hidden = false; $('loginErr').textContent = msg || '';
+  $('otpBox').hidden = true; $('tfaSetup').hidden = true;
   if (GA.enabled && !pwForm) { $('pwLogin').hidden = true; $('gLogin').hidden = false; GA.button($('gBtn')); }
   else { $('pwLogin').hidden = false; $('gLogin').hidden = true; }
 }
@@ -696,15 +721,51 @@ async function enter() {
   if (email) $('whoName').textContent = email;
   else if (GA.enabled) api('whoami').then(w => { $('whoName').textContent = w.email || ''; }).catch(() => {});
 }
+function clearPw() { pw = ''; email = ''; tk = ''; ['wash_admin_pw', 'wash_admin_email', 'wash_admin_tk'].forEach(k => sessionStorage.removeItem(k)); }
+/** ログイン: パスワード → 認証アプリの6桁(はじめては設定)→ ログインの印(6時間) */
+async function adminLogin(otp) {
+  const body = Object.assign({ action: 'adminLogin', pw }, email ? { email } : {}, otp ? { otp } : {});
+  let j; try { j = await waiting(fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(r => r.json())); }
+  catch (e) { throw new Error('通信できませんでした'); }
+  if (!j.ok) throw new Error(String(j.error).replace(/^LOGIN:/, ''));
+  return j.data;
+}
+function loginStep(step) { $('pwLogin').hidden = step !== 'pw'; $('otpBox').hidden = step !== 'otp'; $('tfaSetup').hidden = step !== 'setup'; }
+async function loggedIn(d) {
+  tk = d.tk; sessionStorage.setItem('wash_admin_pw', pw); sessionStorage.setItem('wash_admin_tk', tk);
+  if (email) sessionStorage.setItem('wash_admin_email', email); else sessionStorage.removeItem('wash_admin_email');
+  $('otp').value = ''; $('tfaOtp').value = ''; $('tfaKey').value = ''; $('tfaQr').innerHTML = ''; loginStep('pw'); $('pw').value = '';
+  await api('adminGet'); await enter();
+}
 $('loginBtn').onclick = busy($('loginBtn'), async () => {
   pw = $('pw').value; email = $('lEmail').value.trim().toLowerCase(); $('loginErr').textContent = '';
   if (GA.enabled && !email) { $('loginErr').textContent = 'メールアドレスを入れてください'; return; }
-  try { await api('adminGet'); sessionStorage.setItem('wash_admin_pw', pw); if (email) sessionStorage.setItem('wash_admin_email', email); else sessionStorage.removeItem('wash_admin_email'); await enter(); }
-  catch (e) { $('loginErr').textContent = e.message; pw = ''; email = ''; }
+  try {
+    const d = await adminLogin();
+    if (d.tk) return loggedIn(d);
+    if (d.need === 'otp') { loginStep('otp'); $('otp').focus(); return; }
+    if (d.setup) {
+      loginStep('setup'); $('tfaKey').value = d.setup.secret;
+      try { const q = qrcode(0, 'M'); q.addData(d.setup.uri); q.make(); $('tfaQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+      catch (e) { $('tfaQr').innerHTML = '<p class="note">QR を表示できませんでした。秘密のキーで登録してください。</p>'; }
+      $('tfaOtp').focus();
+    }
+  } catch (e) { $('loginErr').textContent = e.message; clearPw(); loginStep('pw'); }
 });
+const otpGo = (inp, btn) => busy(btn, async () => {
+  $('loginErr').textContent = '';
+  try { await loggedIn(await adminLogin($(inp).value)); }
+  catch (e) { $('loginErr').textContent = e.message; $(inp).select(); if (/15分/.test(e.message)) { clearPw(); loginStep('pw'); } }
+});
+$('otpBtn').onclick = otpGo('otp', $('otpBtn'));
+$('tfaBtn').onclick = otpGo('tfaOtp', $('tfaBtn'));
+$('otp').addEventListener('keydown', e => { if (e.key === 'Enter') $('otpBtn').click(); });
+$('tfaOtp').addEventListener('keydown', e => { if (e.key === 'Enter') $('tfaBtn').click(); });
+$('otpBack').onclick = () => { clearPw(); loginStep('pw'); $('loginErr').textContent = ''; $('pw').focus(); };
+$('tfaCopy').onclick = async () => { try { await navigator.clipboard.writeText($('tfaKey').value.replace(/\s/g, '')); $('tfaCopy').textContent = 'コピーしました'; } catch (e) { $('tfaKey').select(); } };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('lEmail').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw').focus(); });
-$('logout').onclick = () => { sessionStorage.removeItem('wash_admin_pw'); sessionStorage.removeItem('wash_admin_email'); if (GA.enabled) GA.signOut(); location.reload(); };
+$('logout').onclick = () => { clearPw(); if (GA.enabled) GA.signOut(); location.reload(); };
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   ['res', 'wait', 'hol', 'time', 'set', 'login', 'txt', 'stat', 'log', 'help'].forEach(k => $('t-' + k).hidden = k !== b.dataset.t);
@@ -1017,11 +1078,12 @@ function drawUsers() {
     + 'ここに登録した人は管理画面に入れます。洗車スタッフ・予約受付スタッフは、下の「スタッフのID・パスワード」で登録してください。辞めた人や異動した人は削除してください。'
     + (can ? '' : ' ※追加・削除・パスワードの変更は、メイン管理者だけができます。');
   const fixed = (G.fixedAdmins || []).map(e => `<div class="urow"><span class="em">${esc(e)}</span><span class="tag l">メイン管理者</span></div>`).join('');
-  const st = u => u.clearPw ? '保存するとパスワードを外します' : u.pw ? '保存すると新しいパスワードになります' : u.hasPw ? 'パスワード設定済み' : (google ? 'Google ログインのみ' : 'パスワード未設定(入れません)');
+  const st = u => (u.clearPw ? '保存するとパスワードを外します' : u.pw ? '保存すると新しいパスワードになります' : u.hasPw ? 'パスワード設定済み' : (google ? 'Google ログインのみ' : 'パスワード未設定(入れません)'))
+    + (u.role !== '管理者' || !(u.hasPw || u.pw) ? '' : u.reset2fa ? ' / 保存すると2段階認証をリセット' : u.has2fa ? ' / 2段階認証 設定済み' : ' / 2段階認証 未設定(次のログインで設定)');
   drawSids(can);
   $('userList').innerHTML = fixed + G.users.map((u, i) => u.role === 'スタッフ' ? '' : `<div class="urow"><span class="em">${esc(u.email)}<br><span class="pws">${esc(st(u))}</span></span>`
     + (can ? (u.role === '管理者' ? '' : '<span class="tag">以前の予約スタッフ(今は使われていません)</span>')
-      + (G.userPw ? `<button class="btn sub sm" data-up="${i}">パスワード</button>` : '') + `${u.hasPw && !u.clearPw ? `<button class="btn sub sm" data-uc="${i}">外す</button>` : ''}<button class="btn danger sm" data-ud="${i}">削除</button>`
+      + (G.userPw ? `<button class="btn sub sm" data-up="${i}">パスワード</button>` : '') + `${u.hasPw && !u.clearPw ? `<button class="btn sub sm" data-uc="${i}">外す</button>` : ''}${u.role === '管理者' && u.has2fa && !u.reset2fa ? `<button class="btn sub sm" data-u2="${i}">2段階リセット</button>` : ''}<button class="btn danger sm" data-ud="${i}">削除</button>`
       : '') + '</div>').join('')
     + (fixed || G.users.some(u => u.role !== 'スタッフ') ? '' : '<p class="note" style="margin:0">まだ登録がありません。</p>');
   $('userAdd').hidden = !can; $('userSaveBar').hidden = !can; $('newUserPw').hidden = !G.userPw; $('userPwNote').hidden = !G.userPw;
@@ -1031,6 +1093,10 @@ function drawUsers() {
     const u = G.users[+e.dataset.up], v = prompt(u.email + ' の新しいパスワード(8文字以上)。「ログイン管理を保存する」を押すと変わります', '');
     if (v === null) return; if (!okPw(v)) return alert('パスワードは8〜100文字で、最初と最後に空白を入れないでください');
     u.pw = v; u.clearPw = false; dirty = true; drawUsers();
+  });
+  $('userList').querySelectorAll('[data-u2]').forEach(e => e.onclick = () => {
+    const u = G.users[+e.dataset.u2]; if (!confirm(u.email + ' の2段階認証をリセットしますか?(スマホをなくしたときなど。保存すると、次のログインで認証アプリを登録し直します)')) return;
+    u.reset2fa = true; dirty = true; drawUsers();
   });
   $('userList').querySelectorAll('[data-uc]').forEach(e => e.onclick = () => {
     const u = G.users[+e.dataset.uc]; if (!confirm(u.email + ' のパスワードを外しますか?(保存すると、この人はパスワードで入れなくなります)')) return;
@@ -1667,7 +1733,7 @@ $('pushSend').onclick = busy($('pushSend'), async () => {
 });
 $('saveSids').onclick = () => $('saveUsers').click();
 $('saveUsers').onclick = busy($('saveUsers'), async () => {
-  await api('adminSave', { users: G.users.map(u => ({ email: u.email, role: u.role, note: u.note || '', pw: u.pw || undefined, clearPw: u.clearPw || undefined })) });
+  await api('adminSave', { users: G.users.map(u => ({ email: u.email, role: u.role, note: u.note || '', pw: u.pw || undefined, clearPw: u.clearPw || undefined, reset2fa: u.reset2fa || undefined })) });
   alert('保存しました'); await reloadG();
 });
 $('saveTxt').onclick = busy($('saveTxt'), saveAll);
@@ -1676,7 +1742,7 @@ if (GA.enabled) {
   // Google ログイン: ログインできたら管理画面へ(タブの中にトークンが残っていればそのまま入る)
   GA.onSignIn = () => { $('loginErr').textContent = ''; api('adminGet').then(enter).catch(e => { $('loginErr').textContent = e.message; }); };
   if (email && pw) api('adminGet').then(enter).catch(() => {}); else if (GA.token) api('adminGet').then(enter).catch(() => {}); else showLogin('');
-} else if (pw) api('adminGet').then(enter).catch(() => { sessionStorage.removeItem('wash_admin_pw'); pw = ''; });
+} else if (pw && tk) api('adminGet').then(enter).catch(() => clearPw());
 </script>
 </body>
 </html>
