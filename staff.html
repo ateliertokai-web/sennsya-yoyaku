@@ -745,7 +745,7 @@ function applyBack(r) { Object.keys(MC).forEach(k => delete MC[k]); Object.keys(
 /* 月の予約状況(日ごとの 予約数 / 受けられる数) */
 let mYm = '', mSel = '', mDays = {}, mFreeShow = () => {}, tipTimer = null, tipSwitch = null, tipIn = false, tipDay = '';
 // 空き時間の吹き出しの上にカーソルがある間は閉じない
-$('mTip').onmouseenter = () => { tipIn = true; clearTimeout(tipTimer); clearTimeout(tipSwitch); }; $('mTip').onmouseleave = () => { tipIn = false; tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 350); };
+$('mTip').onmouseenter = () => { tipIn = true; clearTimeout(tipTimer); clearTimeout(tipSwitch); }; $('mTip').onmouseleave = () => { tipIn = false; tipTimer = setTimeout(() => { $('mTip').hidden = true; }, 250); };
 /* 月の予約状況は覚えておき、すぐ表示してから裏で最新にする(お客様の名前などは入っていない)。前後の月も先に読んでおく */
 const MC = {}, MC_KEY = 'wash_desk_month';
 const saveMonth = ym => { try { if (D && MC[ym] && D.today && ym === topYm()) localStorage.setItem(MC_KEY, JSON.stringify({ init: Object.assign({}, D, { me: null }), month: MC[ym] })); } catch (e) {} };
@@ -800,9 +800,9 @@ function renderMonth(d) {
       if (!matchMedia('(hover: hover)').matches) return;
       clearTimeout(tipTimer); clearTimeout(tipSwitch);
       if (tipIn) return; // 吹き出しの上にいる間は切り替えない
-      if (!$('mTip').hidden && tipDay !== b.dataset.md) tipSwitch = setTimeout(showTip, 450); else showTip();
+      if (!$('mTip').hidden && tipDay !== b.dataset.md) tipSwitch = setTimeout(showTip, 300); else showTip();
     };
-    b.onmouseleave = () => { clearTimeout(tipSwitch); tipTimer = setTimeout(() => { if (!tipIn) $('mTip').hidden = true; }, 450); };
+    b.onmouseleave = () => { clearTimeout(tipSwitch); tipTimer = setTimeout(() => { if (!tipIn) $('mTip').hidden = true; }, 300); };
   });
   mFreeShow = ds => { $('mFree').hidden = !ds; if (ds) $('mFree').innerHTML = '<b>' + esc(dJa2(ds)) + '</b> ' + esc(freeText(ds)); };
   mFreeShow(mSel && mSel.slice(0, 7) === mYm ? mSel : '');
