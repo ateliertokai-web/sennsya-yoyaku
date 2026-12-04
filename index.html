@@ -537,7 +537,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 </div>
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261204-1"></script>
+<script src="texts.js?v=20261204-2"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -754,7 +754,7 @@ function updDur() {
   const t = String((cfg.texts || {})['洗車時間'] || '').replace(/\{分\}/g, durOf(curModel));
   setText('durNote', t);
 }
-let curModel = '', curStaff = null, staffNone = false; // curStaff = { store, name }(null は未選択)。staffNone = 「担当不明」を選んだ
+let curModel = '', curStaff = null, staffNone = false; // curStaff = { store, name }(null は未選択)。staffNone = 「担当なし・わからない」を選んだ
 /** 担当スタッフを選ぶタイル(店舗が2つ以上なら店舗ごとに分ける) */
 function drawStaff() {
   const list = (cfg.staff || []).filter(x => x.name);
@@ -819,7 +819,7 @@ $('infoNext').onclick = () => {
   const hasStaff = (cfg.staff || []).some(x => x.name), card = cardNorm($('fCard').value);
   if (!curStaff && !staffNone && hasStaff) { $('staffSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast(T('info.errStaff'), true); }
   if (card && !/^[0-9A-Z]{4,30}$/.test(card)) { $('cardSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast(T('info.errCardFmt'), true); }
-  if (!curStaff && !card) { $('cardSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('fCard').focus(); return toast(T('info.errCard'), true); } // 担当不明ときはカードIDが必須
+  if (!curStaff && !card) { $('cardSec').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('fCard').focus(); return toast(T('info.errCard'), true); } // 担当なし・わからないときはカードIDが必須
   const p = { model: car.model, plate: car.plate, name: $('fName').value.trim(), phone: $('fPhone').value.trim(), email: $('fMail').value.trim(), staff: curStaff ? curStaff.name : '', staffStore: curStaff ? (curStaff.store || '') : '', card };
   if (!p.model || !p.plate || !p.name || !p.phone || !p.email) { if (!p.name || !p.phone || !p.email) { contactOpen = true; drawContact(); } return toast(T('info.errAll'), true); }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { contactOpen = true; drawContact(); return toast(T('info.errMail'), true); }
