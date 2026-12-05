@@ -553,7 +553,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle class="trk" cx="12" cy="12" r="9"/><g transform="rotate(-90 12 12)"><circle class="arc" cx="12" cy="12" r="9"/></g></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-7"></script>
+<script src="texts.js?v=20261205-8"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -1407,7 +1407,7 @@ function windowHtml() {
     + (cfg.prep ? '' : row('about.lRange', (days ? TB('about.rangeDays', { 'いつから': esc(from), '日数': days }) : TB('about.range', { '月数': n, '例': exRange }))
         + (T('about.daily') ? TB('about.daily') : '') + (days || !T('about.monthEnd') ? '' : sm('about.monthEnd')) + (T('about.closed') ? sm('about.closed') : '')))
     + (T('about.change') ? row('about.lChange', TB('about.change')) : '')
-    + row('about.lWait', TB('about.waitInfo'))
+    + row('about.lWait', TB('about.waitInfo') + (mode === '洗車が終わるまで1件' && T('about.waitLimit') ? sm('about.waitLimit') : ''))
     + '</dl>';
 }
 function installHtml() {
