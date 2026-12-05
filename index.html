@@ -186,6 +186,11 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 .rules div:last-child{border-bottom:0}
 .rules dt{flex:none;width:5.5em;color:var(--sub)}
 .rules dd{margin:0}
+.rules.win{margin:0}
+.rules.win div{gap:12px}
+.rules.win dt{width:8.6em;font-size:12px;white-space:nowrap;font-weight:600;color:#9a7b3c}
+.rules.win b{font-weight:600}
+.rules .wn{display:block;margin-top:4px;color:var(--sub);font-size:12px;line-height:1.6}
 
 /* ご予約中 */
 .mine:empty{display:none}
@@ -548,7 +553,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle class="trk" cx="12" cy="12" r="9"/><g transform="rotate(-90 12 12)"><circle class="arc" cx="12" cy="12" r="9"/></g></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-6"></script>
+<script src="texts.js?v=20261205-7"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -1388,16 +1393,22 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e
 addEventListener('appinstalled', () => { installEv = null; });
 /** 予約受付のしくみ(いま予約できる期間を実際の日付で出す) */
 function windowHtml() {
+  // お知らせ(紙)の「ご予約のルール」と同じ形: 見出しと説明の表
   const t = cfg.today.split('-').map(Number), x = cfg.max.split('-').map(Number), n = (x[0] * 12 + x[1]) - (t[0] * 12 + t[1]);
-  const from = T(cfg.min === cfg.today ? 'about.today' : 'about.tomorrow'), days = cfg.ahead && cfg.ahead.days;
-  const md = d => { const a = d.split('-'); return (+a[1]) + '月' + (+a[2]) + '日'; };
-  return `<ul class="pts">
-    <li><span class="now">${TH('about.now', { '開始': dJa(cfg.min), '終了': dJa(cfg.max) })}</span>${cfg.prep ? '' : days ? TB('about.rangeDays', { 'いつから': esc(from), '日数': days }) : TB('about.range', { 'いつから': esc(from), '月数': n, '例': '1月1日→' + ((n % 12) + 1) + '月1日' })}</li>
-    ${cfg.prep ? '' : `<li>${TB('about.daily', { '今日': md(cfg.today), '終了日': md(cfg.max) })}</li>`}
-    ${cfg.prep || days ? '' : `<li>${TB('about.monthEnd', { '月数': n })}</li>`}
-    ${limitMode() === 'なし' ? '' : `<li>${TB(limitMode() === '月1回' ? 'about.once' : 'about.onceActive')}</li>`}
-    <li>${TB('about.waitInfo')}</li>
-  </ul>`;
+  const from = T(cfg.min === cfg.today ? 'about.today' : 'about.tomorrow'), days = cfg.ahead && cfg.ahead.days, mode = limitMode();
+  const mon = k => ((k % 12) + 12) % 12 + 1; // 1〜12月
+  const exRange = '1月1日 → ' + mon(n) + '月1日';
+  const m0 = mon(1 - n), exEnd = m0 + '月' + ([4, 6, 9, 11].includes(m0) ? '30日' : '30日・31日') + ' → ' + mon(1) + '月末日'; // n か月先が2月になる月で例を作る
+  const row = (lk, v) => `<div><dt>${TH(lk)}</dt><dd>${v}</dd></div>`, sm = k => '<small class="wn">' + TB(k, { '月数': n, '例': exEnd }) + '</small>';
+  return '<dl class="rules win">'
+    + row('about.lNow', TB('about.now', { '開始': dJa(cfg.min), '終了': dJa(cfg.max) }))
+    + (mode === 'なし' ? '' : row('about.lCount', TB(mode === '月1回' ? 'about.once' : 'about.onceActive')))
+    + (mode === '洗車が終わるまで1件' ? row('about.lNext', TB('about.next')) : '')
+    + (cfg.prep ? '' : row('about.lRange', (days ? TB('about.rangeDays', { 'いつから': esc(from), '日数': days }) : TB('about.range', { '月数': n, '例': exRange }))
+        + (T('about.daily') ? TB('about.daily') : '') + (days || !T('about.monthEnd') ? '' : sm('about.monthEnd')) + (T('about.closed') ? sm('about.closed') : '')))
+    + (T('about.change') ? row('about.lChange', TB('about.change')) : '')
+    + row('about.lWait', TB('about.waitInfo'))
+    + '</dl>';
 }
 function installHtml() {
   if (isStandalone()) return '<div class="inst"><img src="apple-touch-icon.png" alt=""><div><b>' + TH('about.instDoneTitle') + '</b>' + TB('about.instDoneText') + '</div></div>';
