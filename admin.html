@@ -634,7 +634,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 </div>
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-3"></script>
+<script src="texts.js?v=20261205-4"></script>
 <script src="manual.js?v=20261204-1"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
@@ -1370,7 +1370,7 @@ const PV_RENDER = {
   expired: () => pvHome(`<div class="pv-dim"><div class="pv-dlg">${u('hold.expiredTitle', 'h4')}${ed('待ち期限切れ', 'p')}${pvWhen}<div class="pv-btn">${u('app.close')}</div></div></div>`),
   first: () => pvHome(`<div class="pv-dim"><div class="pv-dlg">${u('first.title', 'h4')}${ed('はじめて', 'p')}<p class="pv-steps">${u('ios.title')}<br>1. ${uFill('ios.s1', { 'ボタン': '▢' })}<br>2. ${uFill('ios.s2', { '追加': '⊞' })}<br>3. ${u('ios.s3')}<br><small style="color:#888">(手順の文は「一覧で編集」で書き換えられます)</small></p><p class="pv-note">${u('first.later')}</p><div class="pv-btn">${u('app.close')}</div></div></div>`),
   delete: () => pvHome(`<div class="pv-dim"><div class="pv-dlg">${u('del.title', 'h4')}${ed('情報削除確認', 'p', '')}<div class="pv-warn" style="margin-top:8px">${ed('情報削除', 'p')}</div><div class="pv-card" style="font-size:11.5px">${u('del.mail')}: yamada@example.com<br>${u('del.car')}: 鹿児島 330 あ 12-34</div><div class="pv-btn red">${u('del.yes')}</div><div class="pv-btn ghost">${u('del.no')}</div></div></div>`),
-  about: () => pvHome(`<div class="pv-sheet">${u('about.title', 'b')}<div class="pv-notice" style="margin-top:10px">${u('about.notice')}</div><p class="pv-h4">${u('about.info')} <small>(1行に1項目、「見出し:内容」の形)</small></p><div class="pv-card">${ed('トップご案内', 'div')}</div><p class="pv-h4">${u('about.window')}</p><p class="pv-note">${u(((sv('予約の回数制限') || {}).v || '月1回') === '月1回' ? 'about.once' : 'about.onceActive')}<br>${u('about.waitInfo')}<br><small>(ほかの説明は「一覧で編集」で書き換えられます)</small></p>${sv('文_待ち期限案内') ? `<p class="pv-h4">${u('about.wait')}</p><div class="pv-rule">${ed('待ち期限案内', 'p')}${pvRules()}</div>` : ''}<p class="pv-h4">${u('about.install')}</p><p class="pv-link">${u('policy.link')}</p><p class="pv-link" style="color:#b0413e">${u('about.delete')}</p></div>`)
+  about: () => pvHome(`<div class="pv-sheet">${u('about.title', 'b')}<div class="pv-notice" style="margin-top:10px">${u('about.notice')}</div><p class="pv-h4">${u('about.info')} <small>(1行に1項目、「見出し:内容」の形)</small></p><div class="pv-card">${ed('トップご案内', 'div')}</div><p class="pv-h4">${u('about.window')}</p><p class="pv-note">${(() => { const m = String((sv('予約の回数制限') || {}).v || '').trim() || '洗車が終わるまで1件'; return m === 'なし' ? '' : u(m === '月1回' ? 'about.once' : 'about.onceActive') + '<br>'; })()}${u('about.waitInfo')}<br><small>(ほかの説明は「一覧で編集」で書き換えられます)</small></p>${sv('文_待ち期限案内') ? `<p class="pv-h4">${u('about.wait')}</p><div class="pv-rule">${ed('待ち期限案内', 'p')}${pvRules()}</div>` : ''}<p class="pv-h4">${u('about.install')}</p><p class="pv-link">${u('policy.link')}</p><p class="pv-link" style="color:#b0413e">${u('about.delete')}</p></div>`)
 };
 function drawPreview() {
   $('pvTabs').innerHTML = PV_SCREENS.map(([k, n]) => `<button type="button" role="tab" class="${k === pvCur ? 'on' : ''}" data-pv="${k}">${n}</button>`).join('');

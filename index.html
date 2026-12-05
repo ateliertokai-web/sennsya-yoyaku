@@ -547,7 +547,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle class="trk" cx="12" cy="12" r="9"/><g transform="rotate(-90 12 12)"><circle class="arc" cx="12" cy="12" r="9"/></g></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-3"></script>
+<script src="texts.js?v=20261205-4"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -711,11 +711,14 @@ function warmUp() {
 }
 /** 文章を入れる。空なら枠ごと隠す */
 function setText(id, t) { const e = $(id); e.textContent = t || ''; e.hidden = !t; }
+const RULE_DEF_LINES = ['ご予約:お車1台につき1件ずつです。洗車が終わったら、次のご予約ができます', '予約できる日:2か月先まで、毎日1日ぶんずつ新しく開きます。2か月先の月が短いとき(例: 12/29〜12/31 → 2月)は、末日のまま止まり、数日のあいだ新しく開く日がありません。2か月先の月が長いとき(例: 12/1 → 2/1)は、翌日に2日ぶん(1/31と2/1)が一度に開きます'].map(l => ruleNorm(l));
+function ruleNorm(l) { return l.replace(/\s+/g, '').replace(/：/g, ':').replace(/（/g, '(').replace(/）/g, ')'); }
 /** 管理画面の「トップご案内」の表 */
 function rulesHtml() {
-  // 「予約できる日」「月1回」は下の「予約の受付について」で実際の日付つきでまとめて出すので、ここでは省く
-  const skip = /^(予約できる日|月1回|ご予約)\s*[:：]/;
-  return String((cfg.texts || {})['トップご案内'] || '').split('\n').map(l => l.trim()).filter(l => l && !skip.test(l)).map(l => {
+  // 最初から入っている「ご予約」「予約できる日」「月1回」の行は、下の「予約の受付について」で実際の日付つきで出すので省く。
+  // 管理画面で書き換えた行は、書いたとおりに出す
+  const skip = l => /^月1回\s*[:：]/.test(l) || RULE_DEF_LINES.includes(ruleNorm(l));
+  return String((cfg.texts || {})['トップご案内'] || '').split('\n').map(l => l.trim()).filter(l => l && !skip(l)).map(l => {
     const i = l.search(/[:：]/);
     return i < 0 ? `<div><dd>${esc(l)}</dd></div>` : `<div><dt>${esc(l.slice(0, i))}</dt><dd>${esc(l.slice(i + 1))}</dd></div>`;
   }).join('');
@@ -1438,9 +1441,9 @@ document.addEventListener('visibilitychange', () => {
 (() => {
   const el = $('ptr'), arc = el.querySelector('.arc'), GO = 64, LEN = 57; let y0 = null, d = 0, busyR = false, raf = 0;
   const can = () => cfg && !busyR && !$('home').hidden && $('about').hidden && $('dlg').hidden && window.scrollY <= 0;
-  const draw = () => { raf = 0; const p = Math.min(1, d / GO); el.style.opacity = Math.min(1, p * 1.4); el.style.transform = 'scale(' + (.7 + .3 * p) + ') rotate(' + (p * 200) + 'deg)'; arc.style.strokeDashoffset = LEN * (1 - p * .85); };
+  const draw = () => { raf = 0; const p = Math.min(1, d / GO); el.style.opacity = Math.min(1, p * 1.4); el.style.transform = 'scale(' + (.7 + .3 * p) + ')'; arc.style.strokeDashoffset = LEN * (1 - p * .85); };
   const req = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  const hide = () => { el.classList.add('back'); el.style.opacity = 0; el.style.transform = 'scale(.7)'; };
+  const hide = () => { el.classList.add('back'); el.style.opacity = 0; };
   document.addEventListener('touchstart', e => { y0 = can() && e.touches.length === 1 ? e.touches[0].clientY : null; d = 0; if (y0 !== null) el.classList.remove('back'); }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (y0 === null) return;
@@ -1453,9 +1456,10 @@ document.addEventListener('visibilitychange', () => {
     d = 0; busyR = true;
     el.style.transform = 'scale(1)'; el.style.opacity = 1; arc.style.strokeDashoffset = ''; el.classList.add('spin');
     const t0 = Date.now();
-    try { await refreshCfg(); await checkHolds(); } catch (err) { toast(err.message, true); }
+    let err = null; try { await refreshCfg(); } catch (e) { err = e; }
     await new Promise(r => setTimeout(r, Math.max(0, 700 - (Date.now() - t0)))); // 一瞬で消えてチラつかないように
-    hide(); setTimeout(() => el.classList.remove('spin'), 350); busyR = false;
+    hide(); setTimeout(() => { el.classList.remove('spin'); el.style.transform = 'scale(.7)'; }, 380); busyR = false;
+    if (err) toast(err.message, true); else { toast(T('app.refreshed')); checkHolds(); }
   });
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
