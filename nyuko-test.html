@@ -53,7 +53,7 @@ input[type=text]{width:100%}
   <h2>④ 社用スマホ用：Salesforceアプリで開く</h2>
   <p class="note">ブラウザで「サーバーが見つかりません」になる場合のテストです。Salesforceアプリが入ったスマホで押してください。</p>
   <div class="row">
-    <button class="btn" id="appHome">Salesforceアプリを開く</button>
+    <button class="btn" id="appHome">アプリでお客様一覧を開く</button>
   </div>
   <label for="vid">車両ID（a2p で始まる番号。Salesforceの車両画面のURLに出ます）</label>
   <div class="row">
@@ -123,7 +123,7 @@ document.getElementById('freeBtn').onclick = () => {
 };
 // ④ Salesforceアプリ(モバイル)で開く
 function openApp(url) { document.getElementById('lastUrl').textContent = url; location.href = url; }
-document.getElementById('appHome').onclick = () => openApp('salesforce1://');
+document.getElementById('appHome').onclick = () => openApp('salesforce1://entity/Contact/home');
 document.getElementById('appCar').onclick = () => {
   const id = document.getElementById('vid').value.trim();
   if (!/^[a-zA-Z0-9]{15,18}$/.test(id)) return alert('車両ID(15〜18桁の英数字)を入れてください');
