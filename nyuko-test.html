@@ -50,6 +50,20 @@ input[type=text]{width:100%}
 </div>
 
 <div class="card">
+  <h2>④ 社用スマホ用：Salesforceアプリで開く</h2>
+  <p class="note">ブラウザで「サーバーが見つかりません」になる場合のテストです。Salesforceアプリが入ったスマホで押してください。</p>
+  <div class="row">
+    <button class="btn" id="appHome">Salesforceアプリを開く</button>
+  </div>
+  <label for="vid">車両ID（a2p で始まる番号。Salesforceの車両画面のURLに出ます）</label>
+  <div class="row">
+    <div style="flex:1;min-width:200px"><input type="text" id="vid" placeholder="a2p..."></div>
+    <button class="btn nyuko" id="appCar">アプリで車両画面を開く</button>
+  </div>
+  <p class="note">車両画面が開いたら、そこの「入庫予約」ボタンが押せるか確認してください。</p>
+</div>
+
+<div class="card">
   <h2>③ 設定（テスト用）</h2>
   <label for="uid">ユーザーID（uid）</label>
   <input type="text" id="uid" value="0050K000008sEdIQAU">
@@ -106,6 +120,14 @@ document.getElementById('freeBtn').onclick = () => {
   const d = document.getElementById('d').value, t = document.getElementById('t').value;
   if (!d || !t) return alert('日付と時刻を入れてください');
   openNyuko(d.replace(/-/g, '/'), t);
+};
+// ④ Salesforceアプリ(モバイル)で開く
+function openApp(url) { document.getElementById('lastUrl').textContent = url; location.href = url; }
+document.getElementById('appHome').onclick = () => openApp('salesforce1://');
+document.getElementById('appCar').onclick = () => {
+  const id = document.getElementById('vid').value.trim();
+  if (!/^[a-zA-Z0-9]{15,18}$/.test(id)) return alert('車両ID(15〜18桁の英数字)を入れてください');
+  openApp('salesforce1://sObject/' + id + '/view');
 };
 document.getElementById('nowBtn').onclick = () => {
   const n = new Date();
