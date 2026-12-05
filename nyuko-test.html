@@ -55,12 +55,15 @@ input[type=text]{width:100%}
   <div class="row">
     <button class="btn" id="appHome">アプリでお客様一覧を開く</button>
   </div>
-  <label for="vid">車両ID（a2p で始まる番号。Salesforceの車両画面のURLに出ます）</label>
+  <label for="vid">お客様ID（003 で始まる番号。PCの車両画面のURLの c__contactId= の後ろ）</label>
   <div class="row">
-    <div style="flex:1;min-width:200px"><input type="text" id="vid" placeholder="a2p..."></div>
-    <button class="btn nyuko" id="appCar">アプリで車両画面を開く</button>
+    <div style="flex:1;min-width:200px"><input type="text" id="vid" placeholder="003..."></div>
   </div>
-  <p class="note">車両画面が開いたら、そこの「入庫予約」ボタンが押せるか確認してください。</p>
+  <div class="row">
+    <button class="btn nyuko" id="appDtv">車両画面(DTV)を開く</button>
+    <button class="btn" id="appCar">アプリでお客様画面を開く</button>
+  </div>
+  <p class="note">「車両画面(DTV)を開く」はPCでも使えます（PCならEdgeで直接開きます）。スマホではアプリが開くか、ブラウザが開くかを見てください。<br>開いたら、そこの「入庫予約」ボタンが押せるか確認してください。</p>
 </div>
 
 <div class="card">
@@ -124,10 +127,16 @@ document.getElementById('freeBtn').onclick = () => {
 // ④ Salesforceアプリ(モバイル)で開く
 function openApp(url) { document.getElementById('lastUrl').textContent = url; location.href = url; }
 document.getElementById('appHome').onclick = () => openApp('salesforce1://entity/Contact/home');
-document.getElementById('appCar').onclick = () => {
+function getCid() {
   const id = document.getElementById('vid').value.trim();
-  if (!/^[a-zA-Z0-9]{15,18}$/.test(id)) return alert('車両ID(15〜18桁の英数字)を入れてください');
-  openApp('salesforce1://sObject/' + id + '/view');
+  if (!/^003[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$/.test(id)) { alert('お客様ID(003で始まる15〜18桁)を入れてください'); return null; }
+  return id;
+}
+document.getElementById('appCar').onclick = () => { const id = getCid(); if (id) openApp('salesforce1://sObject/' + id + '/view'); };
+document.getElementById('appDtv').onclick = () => {
+  const id = getCid(); if (!id) return;
+  const url = 'https://18701-toyota-crm.lightning.force.com/lightning/n/aqct__TAB_DTV?c__contactId=' + id;
+  document.getElementById('lastUrl').textContent = url; window.open(url, '_blank');
 };
 document.getElementById('nowBtn').onclick = () => {
   const n = new Date();
