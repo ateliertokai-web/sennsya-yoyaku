@@ -34,6 +34,12 @@ input[type=text]{width:100%}
 <div class="wrap">
 
 <div class="card">
+  <h2>⓪ iCROP 入庫予約画面を開く</h2>
+  <p class="note">iCROP のサービス管理ボード（入庫予約）を直接開きます。</p>
+  <div class="row"><button class="btn nyuko" id="icropBtn">iCROP 入庫予約を開く</button></div>
+</div>
+
+<div class="card">
   <h2>① 予約一覧のイメージ</h2>
   <p class="note">本番では予約の各行に「入庫予約」ボタンが付く想定です。押すと、その予約の日時で入庫予約画面を開きます。下の行はテスト用のダミーです。</p>
   <div id="sample"></div>
@@ -123,6 +129,11 @@ document.getElementById('freeBtn').onclick = () => {
   const d = document.getElementById('d').value, t = document.getElementById('t').value;
   if (!d || !t) return alert('日付と時刻を入れてください');
   openNyuko(d.replace(/-/g, '/'), t);
+};
+// ⓪ iCROP
+document.getElementById('icropBtn').onclick = () => {
+  const url = 'https://18701i.e-crb.tns.ne.jp/iCROPJ/18701/ServiceManagementBoard/S46K00001.aspx?DosaMode=2';
+  document.getElementById('lastUrl').textContent = url; window.open(url, '_blank');
 };
 // ④ Salesforceアプリ(モバイル)で開く
 function openApp(url) { document.getElementById('lastUrl').textContent = url; location.href = url; }
