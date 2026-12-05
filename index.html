@@ -457,11 +457,11 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
   <div class="legend">
     <span><i style="background:var(--ok)"></i><span data-t="cal.free">空きあり</span></span>
     <span><i style="background:var(--few)"></i><span data-t="cal.few">残りわずか</span></span>
-    <span><i style="background:#cfcec9"></i><span data-t="cal.full">満席</span></span>
+    <span><i style="background:#cfcec9"></i><span data-t="cal.full">満枠</span></span>
   </div>
   </div>
   <div class="prepcard" id="calPrep" hidden><p id="prepText"></p><div id="prepAct"></div></div>
-  <div class="list"><button class="rowbtn" id="calWait"><span data-t="cal.toWait">満席の日をキャンセル待ちする</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+  <div class="list"><button class="rowbtn" id="calWait"><span data-t="cal.toWait">満枠の日をキャンセル待ちする</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
 </section>
 
 <!-- 時間 -->
@@ -553,7 +553,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle class="trk" cx="12" cy="12" r="9"/><g transform="rotate(-90 12 12)"><circle class="arc" cx="12" cy="12" r="9"/></g></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-9"></script>
+<script src="texts.js?v=20261205-10"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -1256,7 +1256,7 @@ const nl = s => esc(s);
 /* ---------- キャンセル待ちのご案内(メールのリンクではなく、予約サイトを開いたときにここで選んでもらう) ---------- */
 const HOLD_TXT = 'キャンセル待ちにご登録いただいていた日程に、空きが出ました。\n下記の日時でご予約をお取りいたしますか?';
 const HOLD_LIMIT = '{残り}以内(期限: {期限})にお選びいただけない場合は、恐れ入りますが、次のキャンセル待ちのお客様へ自動的にご案内いたします。';
-const HOLD_NO = 'キャンセル待ちを取り消してもよろしいですか?\n取り消すと、この日時は次のお客様へご案内され、元に戻すことはできません。';
+const HOLD_NO = 'お断りすると、この日時は次のお客様へご案内され、元に戻すことはできません。\nこの日のキャンセル待ちは終了しますが、ほかの日のご登録は引き続き有効です。';
 const toDate = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16));
 const leftJa = ms => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60); return h ? h + '時間' + (m % 60) + '分' : (m % 60) + '分'; };
 const untilJa = s => (+s.slice(5, 7)) + '月' + (+s.slice(8, 10)) + '日 ' + s.slice(11, 16);
@@ -1274,7 +1274,7 @@ async function checkHolds() {
   } catch (e) { /* 調べられなくても予約サイトは使えるので、ここでは何も出さない */ }
   finally { holdChecking = false; }
 }
-const EXPIRED_TXT = 'ご案内の待機時間(期限: {期限})を過ぎたため、下記の日時のご案内は次のお客様へ移りました。\nキャンセル待ちのご登録は引き続き有効ですが、順番は最後尾になりました。ほかの日時に空きが出ましたら、順番にご案内いたします。';
+const EXPIRED_TXT = 'ご案内の期限({期限})を過ぎたため、下記の日時のご案内は次のお客様へ移りました。\nキャンセル待ちのご登録は引き続き有効で、順番は最後尾になりました。同じ日のほかの時間や、ほかの日に空きが出ましたら、順番にご案内いたします。';
 /** 期限内に選ばれなかった案内のお知らせ(見たら確認済みにして、次からは出さない) */
 async function noticeExpired(list, plates) {
   const html = list.map(x => `<p>${nl(txt('待ち期限切れ', EXPIRED_TXT)).replace('{期限}', x.untilAt ? untilJa(x.untilAt) : '')}</p>${x.date ? `<div class="when">${dJa(x.date)} ${x.start}〜${x.end}<small>${esc(x.model || '')} ・ ${esc(x.plate || '')}</small></div>` : ''}`).join('');
@@ -1301,7 +1301,7 @@ async function offerHold(h) {
     const sure = await dialog(T('hold.noTitle'), `<p>${nl(txt('空き案内取消', HOLD_NO))}</p>`, [{ label: T('hold.noYes'), cls: 'cta red', value: 'yes' }, { label: T('app.cancel'), cls: 'ghost', value: 'back' }], { modal: true });
     if (sure !== 'yes') continue;
     clearInterval(timer);
-    try { await waiting(api('holdDecline', { token: h.token })); toast(T('hold.declined')); } catch (e) { toast(e.message, true); }
+    try { const d = await waiting(api('holdDecline', { token: h.token })); toast(T(d && d.left === 0 ? 'hold.declinedEnd' : 'hold.declined')); } catch (e) { toast(e.message, true); }
     return true;
   }
 }
