@@ -1,7 +1,7 @@
 /* ホーム画面に追加したときのためのサービスワーカー。
    - 画面のファイルは常に最新を取りに行き、圏外のときだけ前回の内容を使う。予約のやり取り(Google)は触らない。
    - 通知(プッシュ): 中身なしの通知が届いたら、予約サーバーに「何のお知らせか」を聞いて表示し、アイコンのバッジも更新する。 */
-const CACHE = 'wash-v1';
+const CACHE = 'wash-v1'; // sw v2
 self.window = self; // config.js(window.WASH_CONFIG = …)をここでも読めるように
 try { importScripts('config.js'); } catch (e) {}
 const API = (self.WASH_CONFIG && self.WASH_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbzHj9e15-2k4kkNa63ctM0P2KBXVbKfzGJGvhBNKXl0Er2u5_75qR7Kmev8Z0TzTdcg/exec';
@@ -11,7 +11,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(fetch(req).then(res => {
+  // cache:'no-cache' … ブラウザに残った古い画面(最大10分)を使わず、毎回サーバーに新しい版があるか確かめる
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
   }).catch(() => caches.match(req).then(r => r || caches.match('./'))));
 });
