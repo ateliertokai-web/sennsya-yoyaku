@@ -109,6 +109,14 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 .homebar .bar-in{flex-direction:column;align-items:stretch;gap:12px}
 .homebar .textlink{margin:0 auto}
 .homebar .hlist{margin:0;box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.06)}
+/* 下に引っ張って更新(ホームのみ) */
+html{overscroll-behavior-y:none}
+.ptr{position:fixed;left:50%;top:calc(var(--sat,0px) + 6px);z-index:60;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;transform:translateY(-70px);opacity:0;pointer-events:none}
+.ptr svg{transition:transform .15s}
+.ptr.ready svg{transform:rotate(180deg)}
+.ptr.back{transition:transform .25s,opacity .25s}
+.ptr.spin svg{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
 .textlink{display:block;margin:26px auto 0;padding:10px 14px;border:0;background:none;color:var(--sub);font-size:13.5px;font-weight:600;text-decoration:underline;text-decoration-color:#cfcdc7;text-underline-offset:4px}
 .textlink:hover{color:var(--ink);text-decoration-color:var(--ink)}
 
@@ -536,8 +544,9 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
   <div class="dlg-btns" id="dlgBtns"></div>
 </div>
 
+<div class="ptr" id="ptr" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-1"></script>
+<script src="texts.js?v=20261205-2"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -655,12 +664,18 @@ function isLarge(name) { const m = cfg.models.find(m => m.name === name); return
 function durOf(name) { return isLarge(name) ? cfg.durLarge : cfg.durStd; }
 
 /* ---------- 初期化・ホーム ---------- */
+let cfgAt = 0;
+/** 最新の設定・文章を取り直して画面に反映する(下に引っ張ったとき・アプリに戻ってきたとき) */
+async function refreshCfg() {
+  const c = await api('config'); cfg = c; save('wash_cfg', cfg); cfgAt = Date.now(); monthCache = {};
+  applyCfg(); if (!$('home').hidden) renderHome(); warmUp();
+}
 async function init() {
   const q = new URLSearchParams(location.search), hold = q.get('hold');
   // 前回の設定があれば先に表示して、最新の設定は裏で読み込む
   const cached = load('wash_cfg', null);
   if (cached && cached.models && !hold) { cfg = cached; applyCfg(); renderHome(); show('home'); warmUp(); }
-  try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); }
+  try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); cfgAt = Date.now(); }
   catch (e) {
     if (cached && !hold) return;
     $('home').innerHTML = '<p class="err">' + TH('app.loadFail') + '<br>' + esc(e.message) + '</p>'; show('home'); return;
@@ -1414,7 +1429,32 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   clearNotices(); // アプリに戻ってきたら(どの画面でも)、数字と通知センターの通知を消す
   if (cfg && !$('home').hidden) checkHolds();
+  // しばらくぶりに戻ってきたら、管理画面で変えた文章などを取り直す(ホーム画面のアプリは閉じずに残るため)
+  if (cfg && cfgAt && Date.now() - cfgAt > 60000) refreshCfg().catch(() => {});
 });
+
+/* ホームで下に引っ張ると更新する */
+(() => {
+  const el = $('ptr'), MAX = 90, GO = 60; let y0 = null, d = 0, busyR = false;
+  const can = () => cfg && !busyR && !$('home').hidden && $('about').hidden && $('dlg').hidden && window.scrollY <= 0;
+  const put = (v, op) => { el.style.transform = 'translateY(' + (v - 70) + 'px)'; el.style.opacity = op; };
+  document.addEventListener('touchstart', e => { y0 = can() && e.touches.length === 1 ? e.touches[0].clientY : null; d = 0; el.classList.remove('back'); }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { if (d) put(0, 0); d = 0; return; }
+    d = Math.min(MAX, dy * .5); put(d, Math.min(1, d / GO)); el.classList.toggle('ready', d >= GO);
+  }, { passive: true });
+  document.addEventListener('touchend', async () => {
+    if (y0 === null) return; y0 = null;
+    el.classList.add('back');
+    if (d < GO) { put(0, 0); d = 0; return; }
+    d = 0; busyR = true; el.classList.remove('ready'); el.classList.add('spin'); put(GO, 1);
+    try { await refreshCfg(); await checkHolds(); toast(T('app.refreshed') || '最新の内容にしました'); }
+    catch (err) { toast(err.message, true); }
+    finally { busyR = false; el.classList.remove('spin'); put(0, 0); }
+  });
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   const t = e.data && e.data.type;
   if (t === 'push-open' && cfg) { clearNotices(); show('home'); checkHolds(); }
