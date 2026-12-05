@@ -716,9 +716,9 @@ const RULE_DEF_LINES = ['ご予約:お車1台につき1件ずつです。洗車�
 function ruleNorm(l) { return l.replace(/\s+/g, '').replace(/：/g, ':').replace(/（/g, '(').replace(/）/g, ')'); }
 /** 管理画面の「トップご案内」の表 */
 function rulesHtml() {
-  // 最初から入っている「ご予約」「予約できる日」「月1回」の行は、下の「予約の受付について」で実際の日付つきで出すので省く。
+  // 最初から入っている「ご予約」「予約できる日」の行は、下の「予約の受付について」で実際の日付つきで出すので省く。
   // 管理画面で書き換えた行は、書いたとおりに出す
-  const skip = l => /^月1回\s*[:：]/.test(l) || RULE_DEF_LINES.includes(ruleNorm(l));
+  const skip = l => RULE_DEF_LINES.includes(ruleNorm(l));
   return String((cfg.texts || {})['トップご案内'] || '').split('\n').map(l => l.trim()).filter(l => l && !skip(l)).map(l => {
     const i = l.search(/[:：]/);
     return i < 0 ? `<div><dd>${esc(l)}</dd></div>` : `<div><dt>${esc(l.slice(0, i))}</dt><dd>${esc(l.slice(i + 1))}</dd></div>`;
