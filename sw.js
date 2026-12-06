@@ -64,6 +64,6 @@ self.addEventListener('notificationclick', e => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const app = list.find(c => new URL(c.url).pathname.replace(/index\.html$/, '') === new URL('./', self.registration.scope).pathname);
     if (app) { await app.focus(); app.postMessage({ type: 'push-open' }); return; }
-    await self.clients.openWindow('./');
+    await self.clients.openWindow('./?n=1'); // n=1: 通知から開いた(すぐ案内を調べる)
   })());
 });
