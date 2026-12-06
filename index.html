@@ -332,11 +332,15 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 /* 通知 */
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:30;width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:14px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;line-height:1.6;box-shadow:0 8px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.err{background:var(--red)}
+.pushpill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:25;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(29,29,31,.94);color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:ppIn .25s ease}
+.pushpill[hidden]{display:none}.pushpill:not(:disabled){background:#b8954a;cursor:pointer}
+.pp-spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:ppSpin .8s linear infinite}
+@keyframes ppSpin{to{transform:rotate(360deg)}}@keyframes ppIn{from{opacity:0;transform:translate(-50%,-6px)}}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 /* ダイアログ */
 .dlg-bg{position:fixed;inset:0;z-index:40;background:rgba(20,20,22,.45);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
-.dlg{position:fixed;left:16px;right:16px;top:50%;z-index:41;max-width:420px;max-height:calc(100vh - 48px - var(--sat));margin:0 auto;overflow:auto;padding:24px 22px 20px;border-radius:22px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(-50%)}
+.dlg{position:fixed;left:16px;right:16px;top:50%;z-index:41;max-width:420px;max-height:calc(100vh - 48px - var(--sat));max-height:calc(100dvh - 48px - var(--sat));margin:0 auto;overflow:auto;overscroll-behavior:contain;padding:24px 22px 20px;border-radius:22px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.25);transform:translateY(-50%)}
 .dlg h3{margin:0 30px 10px 0;font-size:18px;font-weight:600;color:var(--ink);letter-spacing:.04em;line-height:1.5}
 .dlg-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--sub);font-size:22px;line-height:1}
 .dlg-x:hover{background:var(--soft)}
@@ -386,6 +390,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 <div class="app">
 <header class="top"><div><h1 id="shop">洗車予約</h1><p id="subline"></p></div></header>
 <div class="noticebar" id="noticeBar" hidden></div>
+<button type="button" class="pushpill" id="pushPill" hidden></button>
 <nav class="prog" id="prog" hidden aria-label="予約の手順">
   <button data-step="1"><i></i><span><em>1</em><span data-t="step.car">お車の情報</span></span></button>
   <button data-step="2"><i></i><span><em>2</em><span data-t="step.date">日にち</span></span></button>
@@ -510,7 +515,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
   <h3 data-t="wait.mode">対象の選び方</h3>
   <div class="segs" id="wMode"></div>
   <div id="wMonthsBox"><h3 data-t="wait.month">月</h3><div class="chips" id="wMonths"></div></div>
-  <div id="wWdBox" hidden><h3 data-t="wait.wd">曜日</h3><div class="wds" id="wWd"></div></div>
+  <div id="wWdBox" hidden><h3 data-t="wait.wd">曜日</h3><div class="wds" id="wWd"></div><p class="note" data-t="wait.wdNote" style="margin:8px 2px 0;font-size:12px">選んだ月に、ご予約を受け付ける日がない曜日(定休日・休業日、まだ受付が始まっていない日だけの曜日)は選べません。</p></div>
   <div id="wDatesBox" hidden>
     <h3 data-t="wait.dates">日にち(複数選べます)</h3>
     <div class="card calcard" id="wCard">
@@ -553,7 +558,7 @@ body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle class="trk" cx="12" cy="12" r="9"/><g transform="rotate(-90 12 12)"><circle class="arc" cx="12" cy="12" r="9"/></g></svg></div>
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div><span data-t="app.loading">読み込み中…</span><small data-t="app.loadingLong">通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
-<script src="texts.js?v=20261205-10"></script>
+<script src="texts.js?v=20261206-1"></script>
 <script src="config.js"></script>
 <script>
 /* GASのウェブアプリURL(config.js の値を優先) */
@@ -681,7 +686,12 @@ async function init() {
   const q = new URLSearchParams(location.search), hold = q.get('hold');
   // 前回の設定があれば先に表示して、最新の設定は裏で読み込む
   const cached = load('wash_cfg', null);
-  if (cached && cached.models && !hold) { cfg = cached; applyCfg(); renderHome(); show('home'); warmUp(); }
+  let early = null;
+  if (cached && cached.models && !hold) {
+    cfg = cached; applyCfg(); renderHome(); show('home'); warmUp();
+    // 通知から開いた / 未読の通知が残っている: 設定の読み込みを待たずに、すぐ空きのご案内を調べる
+    early = (q.get('n') ? Promise.resolve(true) : pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
+  }
   try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); cfgAt = Date.now(); }
   catch (e) {
     if (cached && !hold) return;
@@ -691,7 +701,11 @@ async function init() {
   if (hold) return holdView(hold);
   if (!cached) { renderHome(); show('home'); } else if (!$('home').hidden) renderHome();
   warmUp();
-  checkHolds().then(firstGuide);
+  (early ? early.then(() => checkHolds()) : checkHolds()).then(firstGuide);
+}
+/** 通知センターにこのアプリの通知が残っているか(=まだ見ていないお知らせがある) */
+async function pendingNotices() {
+  try { if (!pushSupported()) return false; const reg = await navigator.serviceWorker.ready; return (await reg.getNotifications()).length > 0; } catch (e) { return false; }
 }
 function applyCfg() {
   $('shop').textContent = cfg.name; document.title = cfg.name;
@@ -1247,7 +1261,8 @@ function dialog(title, html, buttons, opts) {
     $('dlgBg').onclick = () => { if (!opts.modal) close(null); };
     document.addEventListener('keydown', key);
     $('dlgBg').hidden = false; $('dlg').hidden = false; $('dlg').scrollTop = 0;
-    const first = $('dlgBtns').querySelector('button'); if (first) first.focus();
+    // ボタンに合わせて下まで動かないように(長い案内は上から読めるように)
+    const first = $('dlgBtns').querySelector('button'); if (first) first.focus({ preventScroll: true }); $('dlg').scrollTop = 0;
   });
 }
 const txt = (k, d) => { const v = (cfg && cfg.texts || {})[k]; return v === undefined || v === '' ? d : v; };
@@ -1262,17 +1277,28 @@ const leftJa = ms => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.f
 const untilJa = s => (+s.slice(5, 7)) + '月' + (+s.slice(8, 10)) + '日 ' + s.slice(11, 16);
 /** この端末のお客様(メール+登録したお車)に案内中のキャンセル待ちがあるか調べ、あれば選んでもらう */
 let holdChecking = false;
-async function checkHolds() {
+let holdAgain = false;
+/** 空きのご案内・期限切れを調べて出す。notice=true(通知から開いたとき)は「確認しています…」を出し、失敗したら「通知を確認」ボタンにする */
+async function checkHolds(notice) {
   const plates = [...new Set(cars.map(c => c.plate).concat(profile.plate ? [profile.plate] : []))];
-  if (!newServer() || holdChecking || !profile.email || !plates.length || !$('dlg').hidden) return;
+  if (!newServer() || !profile.email || !plates.length || !$('dlg').hidden) return;
+  if (holdChecking) { holdAgain = true; if (notice) pushPill('wait'); return; } // 調べている途中に通知が来たら、終わってからもう一度調べる
   holdChecking = true;
+  if (notice) pushPill('wait');
   try {
     const r = await api('myHolds', { email: profile.email, plates });
+    pushPill('');
     if ((r.expired || []).length) await noticeExpired(r.expired, plates);
     for (const h of r.holds || []) { if (!(await offerHold(h))) break; }
     syncPush(); // 案内を選んだあとのバッジに合わせる
-  } catch (e) { /* 調べられなくても予約サイトは使えるので、ここでは何も出さない */ }
-  finally { holdChecking = false; }
+  } catch (e) { if (notice || $('pushPill').dataset.st) pushPill('retry'); /* 通知から来たときだけ「通知を確認」を出す。ほかは何も出さない */ }
+  finally { holdChecking = false; if (holdAgain) { holdAgain = false; setTimeout(() => checkHolds($('pushPill').dataset.st === 'wait'), 0); } else if ($('pushPill').dataset.st === 'wait') pushPill(''); }
+}
+/** 通知から開いたときの小さな表示: 'wait'(確認しています…) / 'retry'(通知を確認 ボタン) / ''(消す) */
+function pushPill(st) {
+  const el = $('pushPill'); el.dataset.st = st; el.hidden = !st;
+  el.disabled = st !== 'retry';
+  el.innerHTML = st === 'wait' ? '<span class="pp-spin"></span>' + TH('push.checking') : st === 'retry' ? TH('push.checkBtn') : '';
 }
 const EXPIRED_TXT = 'ご案内の期限({期限})を過ぎたため、下記の日時のご案内は次のお客様へ移りました。\nキャンセル待ちのご登録は引き続き有効で、順番は最後尾になりました。同じ日のほかの時間や、ほかの日に空きが出ましたら、順番にご案内いたします。';
 /** 期限内に選ばれなかった案内のお知らせ(見たら確認済みにして、次からは出さない) */
@@ -1484,10 +1510,11 @@ document.addEventListener('visibilitychange', () => {
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
+$('pushPill').onclick = () => { if ($('pushPill').dataset.st === 'retry') checkHolds(true); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   const t = e.data && e.data.type;
-  if (t === 'push-open' && cfg) { clearNotices(); show('home'); checkHolds(); }
-  if (t === 'push-arrived' && cfg) { clearNotices(); if (!$('home').hidden) checkHolds(); } // 開いている間に届いた: すぐ既読、ホームなら案内を出す
+  if (t === 'push-open' && cfg) { clearNotices(); show('home'); checkHolds(true); }
+  if (t === 'push-arrived' && cfg) { clearNotices(); if (!$('home').hidden) checkHolds(true); } // 開いている間に届いた: すぐ既読、ホームなら案内を出す
 });
 
 /* ---------- 通知(プッシュ)とアイコンのバッジ ----------
