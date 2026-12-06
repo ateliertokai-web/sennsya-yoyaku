@@ -332,6 +332,7 @@ body.hashome .app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}
 /* 通知 */
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:30;width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:14px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;line-height:1.6;box-shadow:0 8px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.err{background:var(--red)}
+#dlgBtns.guard button{opacity:.45;transition:opacity .3s}
 .pushpill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:25;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border:0;border-radius:99px;background:rgba(29,29,31,.94);color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:ppIn .25s ease}
 .pushpill[hidden]{display:none}.pushpill:not(:disabled){background:#b8954a;cursor:pointer}
 .pp-spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:ppSpin .8s linear infinite}
@@ -690,7 +691,7 @@ async function init() {
   if (cached && cached.models && !hold) {
     cfg = cached; applyCfg(); renderHome(); show('home'); warmUp();
     // 通知から開いた / 未読の通知が残っている: 設定の読み込みを待たずに、すぐ空きのご案内を調べる
-    early = takePending().then(f => f || !!q.get('n') || pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
+    early = takePending().then(f => f || !!q.get('n') || !!load('wash_waiting', 0) || pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
   }
   try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); cfgAt = Date.now(); }
   catch (e) {
@@ -1157,6 +1158,7 @@ $('lGo').onclick = busy($('lGo'), async () => {
     + (x.late ? `<div class="late">${TH('look.late')}</div><div class="acts"><button class="sbtn" data-ca="${i}">${TH('look.addCal')}</button></div>`
       : `<div class="acts">${cfg && cfg.canChange ? `<button class="sbtn" data-ch="${i}">${TH('look.changeBtn')}</button>` : ''}<button class="sbtn" data-ca="${i}">${TH('look.addCal')}</button><button class="danger" data-cr="${x.id}">${TH('look.cancelBtn')}</button></div>`)
     + '</div>').join('') : '<p class="note">' + TH('look.noRes') + '</p>';
+  save('wash_waiting', r.waits.length ? 1 : 0);
   if (r.waits.length) h += '<h3>' + TH('look.waits') + '</h3>' + r.waits.map((x, i) => `<div class="item"><div class="t">${esc(x.summary)}</div><div class="s">${x.hold ? '<b>' + TH('look.waitHold', { '日時': dJa(x.hold.date) + ' ' + x.hold.start }) + '</b>' : TH('look.waitNormal')}</div>${!x.hold && (x.queue || []).length ? `<div class="q">${TH('look.queueHead')} ${x.queue.map(q => q.ahead ? TH('look.queue', { '日付': dShort(q.date), '人数': q.ahead }) : TH('look.queueFirst', { '日付': dShort(q.date) })).join(' / ')}</div>` : ''}${x.hold ? `<button class="cta" style="grid-column:1/-1;margin-top:8px;min-height:44px" data-ho="${i}">${TH('look.waitHoldBtn')}</button>` : `<button class="danger" data-cw="${x.id}">${TH('look.waitStopBtn')}</button>`}</div>`).join('');
   $('lRes').innerHTML = h;
   $('lRes').querySelectorAll('[data-cr]').forEach(b => b.onclick = busy(b, async () => {
@@ -1231,6 +1233,7 @@ function waitBar() {
   else { ready = W.months.size > 0; sub = ready ? [...W.months].sort().map(ymJa).join('・') + (W.mode === 'weekend' ? ' の土日' : ' ぜんぶ') : T('wait.pickMonth'); }
   setBar({ main: T('wait.bar'), sub, label: T('wait.add'), disabled: !ready, fn: async () => {
     const r = await api('waitAdd', { card: profile.card || '', staff: profile.staff || '', staffStore: profile.staffStore || '', name: profile.name, phone: profile.phone, email: profile.email, plate: profile.plate, model: profile.model, mode: W.mode, ym: [...W.months], wd: [...W.wd], dates: [...W.dates] });
+    save('wash_waiting', 1);
     renderHome(); show('home');
     toast(T('wait.done', { '数': r.days }));
     setTimeout(() => offerPush(), 1200); // 空きが出たらすぐ届くように、通知をおすすめする
@@ -1260,7 +1263,10 @@ function dialog(title, html, buttons, opts) {
     $('dlgBtns').innerHTML = buttons.map((b, i) => `<button class="${b.cls || 'cta'}" data-i="${i}">${esc(b.label)}</button>`).join('');
     const close = v => { $('dlg').hidden = true; $('dlgBg').hidden = true; document.removeEventListener('keydown', key); if (opts.onClose) opts.onClose(); res(v); };
     const key = e => { if (e.key === 'Escape' && !opts.modal) close(null); };
-    $('dlgBtns').querySelectorAll('[data-i]').forEach(b => b.onclick = () => close(buttons[+b.dataset.i].value));
+    // guard: 急に出た案内を、別のボタンを押すつもりで押してしまわないよう、少しの間ボタンを押せなくする
+    const t0 = Date.now(), wait = opts.guard ? 900 : 0;
+    $('dlgBtns').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (Date.now() - t0 < wait) return; close(buttons[+b.dataset.i].value); });
+    if (wait) { $('dlgBtns').classList.add('guard'); setTimeout(() => $('dlgBtns').classList.remove('guard'), wait); }
     $('dlgX').hidden = !!opts.modal; $('dlgX').onclick = () => close(null);
     $('dlgBg').onclick = () => { if (!opts.modal) close(null); };
     document.addEventListener('keydown', key);
@@ -1317,7 +1323,7 @@ async function offerHold(h) {
   let timer = setInterval(() => { const el = $('holdLeft'); if (el) el.textContent = leftJa(end - Date.now()); if (end - Date.now() <= 0) clearInterval(timer); }, 20000);
   const html = `<p>${nl(txt('空き案内', HOLD_TXT))}</p><div class="when">${dJa(h.date)} ${h.start}〜${h.end}<small>${esc(h.model)} ・ ${esc(h.plate)}${h.staff ? ' ・ 担当 ' + esc(h.staff) : ''}</small></div><p class="limit">${limitTxt()}</p>`;
   while (true) {
-    const v = await dialog(T('hold.title'), html, [{ label: T('hold.yes'), value: 'yes' }, { label: T('hold.no'), cls: 'ghost', value: 'no' }], { modal: true });
+    const v = await dialog(T('hold.title'), html, [{ label: T('hold.yes'), value: 'yes' }, { label: T('hold.no'), cls: 'ghost', value: 'no' }], { modal: true, guard: true });
     if (Date.now() >= end) { clearInterval(timer); await dialog(T('hold.expiredTitle'), `<p>${nl(txt('待ち期限切れ', EXPIRED_TXT)).replace('{期限}', untilJa(h.untilAt))}</p>`, [{ label: T('app.close'), value: 1 }]); return true; }
     if (v === 'yes') {
       clearInterval(timer);
@@ -1475,7 +1481,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   clearNotices(); // アプリに戻ってきたら(どの画面でも)、数字と通知センターの通知を消す
   // 通知が届いていたら(通知を押して開いた / アイコンから開いた)、「確認しています…」を出してすぐ調べる
-  if (cfg) takePending().then(p => { if (p) checkHolds(true); else if (!$('home').hidden) checkHolds(); });
+  // どの画面にいても調べる(通知を押すと、最後に見ていた画面のまま開くため)。キャンセル待ち中なら「確認しています…」を出す
+  if (cfg) takePending().then(p => checkHolds(p || !!load('wash_waiting', 0)));
   // しばらくぶりに戻ってきたら、管理画面で変えた文章などを取り直す(ホーム画面のアプリは閉じずに残るため)
   if (cfg && cfgAt && Date.now() - cfgAt > 60000) refreshCfg().catch(() => {});
 });
@@ -1506,12 +1513,14 @@ document.addEventListener('visibilitychange', () => {
     move(HOLD, true); // 輪の下で中身を止めておく
     el.style.transform = 'scale(1)'; el.style.opacity = 1; arc.style.strokeDashoffset = ''; el.classList.add('spin');
     const t0 = Date.now();
+    const ch = checkHolds(); // 空きのご案内は、設定の読み込みを待たずに同時に調べる
     let err = null; try { await refreshCfg(); } catch (e) { err = e; }
     await new Promise(r => setTimeout(r, Math.max(0, 800 - (Date.now() - t0)))); // 一瞬で消えてチラつかないように
     move(0, true); el.classList.add('ptr-out'); el.style.opacity = 0; // 中身が戻るのと一緒に、輪はその場で消える
     setTimeout(() => { el.classList.remove('spin'); el.style.transform = 'scale(.7)'; parts().forEach(e => e && e.classList.remove('ptr-move')); }, 420);
     busyR = false;
-    if (err) toast(err.message, true); else { toast(T('app.refreshed')); checkHolds(); }
+    if (err) toast(err.message, true); else toast(T('app.refreshed'));
+    ch.then(() => checkHolds());
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
