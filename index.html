@@ -690,7 +690,7 @@ async function init() {
   if (cached && cached.models && !hold) {
     cfg = cached; applyCfg(); renderHome(); show('home'); warmUp();
     // 通知から開いた / 未読の通知が残っている: 設定の読み込みを待たずに、すぐ空きのご案内を調べる
-    early = (q.get('n') ? Promise.resolve(true) : pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
+    early = takePending().then(f => f || !!q.get('n') || pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
   }
   try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); cfgAt = Date.now(); }
   catch (e) {
@@ -702,6 +702,10 @@ async function init() {
   if (!cached) { renderHome(); show('home'); } else if (!$('home').hidden) renderHome();
   warmUp();
   (early ? early.then(() => checkHolds()) : checkHolds()).then(firstGuide);
+}
+/** 通知が届いた印(sw.js が付ける)を読んで消す。3日より古い印は無視 */
+async function takePending() {
+  try { const c = await caches.open('wash-flag'), r = await c.match('pending'); if (!r) return false; await c.delete('pending'); return Date.now() - (+(await r.text()) || 0) < 3 * 864e5; } catch (e) { return false; }
 }
 /** 通知センターにこのアプリの通知が残っているか(=まだ見ていないお知らせがある) */
 async function pendingNotices() {
@@ -1470,7 +1474,8 @@ if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWor
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   clearNotices(); // アプリに戻ってきたら(どの画面でも)、数字と通知センターの通知を消す
-  if (cfg && !$('home').hidden) checkHolds();
+  // 通知が届いていたら(通知を押して開いた / アイコンから開いた)、「確認しています…」を出してすぐ調べる
+  if (cfg) takePending().then(p => { if (p) checkHolds(true); else if (!$('home').hidden) checkHolds(); });
   // しばらくぶりに戻ってきたら、管理画面で変えた文章などを取り直す(ホーム画面のアプリは閉じずに残るため)
   if (cfg && cfgAt && Date.now() - cfgAt > 60000) refreshCfg().catch(() => {});
 });
@@ -1513,7 +1518,7 @@ document.addEventListener('visibilitychange', () => {
 $('pushPill').onclick = () => { if ($('pushPill').dataset.st === 'retry') checkHolds(true); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   const t = e.data && e.data.type;
-  if (t === 'push-open' && cfg) { clearNotices(); show('home'); checkHolds(true); }
+  if (t === 'push-open' && cfg) { takePending(); clearNotices(); show('home'); checkHolds(true); }
   if (t === 'push-arrived' && cfg) { clearNotices(); if (!$('home').hidden) checkHolds(true); } // 開いている間に届いた: すぐ既読、ホームなら案内を出す
 });
 
