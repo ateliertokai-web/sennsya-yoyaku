@@ -163,6 +163,8 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .login label.chk input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 .btn{display:block;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;letter-spacing:.08em}
 .btn:disabled{background:#d6d5d1}
+.btn.busy{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--ink);opacity:.85}
+.btn.busy::before{content:"";width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
 .err{color:var(--red);font-size:13px;margin:10px 2px 0}
 /* 読み込み中のお知らせ(待ち時間が少しあるときだけ出す) */
 .loader{position:fixed;left:0;right:0;top:calc(12px + var(--sat));z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:10px 18px 10px 14px;border-radius:18px;background:rgba(29,29,31,.94);color:#fff;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:.04em;box-shadow:0 10px 30px rgba(0,0,0,.2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -676,18 +678,18 @@ function logout(msg) {
   $('app').hidden = true; $('deskView').hidden = true; $('head').hidden = true; $('login').hidden = false; $('list').innerHTML = ''; D = null; closeForm && closeForm();
   $('err').hidden = !msg; $('err').textContent = msg || '';
   $('pw').value = '';
-  $('pw').focus();
+  $('sid').focus();
 }
 
 $('go').onclick = async () => {
   const v = $('pw').value.trim(); if (!v) return;
-  pw = v; sid = $('sid').value.trim().toLowerCase(); $('go').disabled = true; $('err').hidden = true;
+  pw = v; sid = $('sid').value.trim().toLowerCase(); $('go').disabled = true; $('go').classList.add('busy'); $('go').textContent = 'ログイン中…'; $('err').hidden = true;
   try {
     if (view === 'desk') { D = null; await deskOpen(); setPw(pw, $('keep').checked); setSid(sid, $('keep').checked); $('login').hidden = true; $('head').hidden = false; setView('desk', true); return; } // 1回の呼び出しでログインの確認も兼ねる
     const d = await waiting(api({})); setPw(pw, $('keep').checked); setSid(sid, $('keep').checked); cur = d.date; today = d.today; $('login').hidden = true; $('app').hidden = false; $('head').hidden = false; draw(d); setView(view);
   }
   catch (e) { pw = ''; sid = ''; $('err').hidden = false; $('err').textContent = e.message.replace(/^パスワード:/, ''); }
-  finally { $('go').disabled = false; }
+  finally { $('go').disabled = false; $('go').classList.remove('busy'); $('go').textContent = 'ひらく'; }
 };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
 $('sid').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw').focus(); });
@@ -982,7 +984,7 @@ $('fGo').onclick = async () => {
   finally { $('fGo').disabled = false; }
 };
 
-if (pw) { enter(); setView(view); }
+if (pw) { enter(); setView(view); } else $('sid').focus();
 </script>
 </body>
 </html>
