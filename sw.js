@@ -1,7 +1,7 @@
 /* ホーム画面に追加したときのためのサービスワーカー。
    - 画面のファイルは常に最新を取りに行き、圏外のときだけ前回の内容を使う。予約のやり取り(Google)は触らない。
    - 通知(プッシュ): 中身なしの通知が届いたら、予約サーバーに「何のお知らせか」を聞いて表示し、アイコンのバッジも更新する。 */
-const CACHE = 'wash-v1'; // sw v2
+const CACHE = 'wash-v1'; // sw v3
 self.window = self; // config.js(window.WASH_CONFIG = …)をここでも読めるように
 try { importScripts('config.js'); } catch (e) {}
 const API = (self.WASH_CONFIG && self.WASH_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbzHj9e15-2k4kkNa63ctM0P2KBXVbKfzGJGvhBNKXl0Er2u5_75qR7Kmev8Z0TzTdcg/exec';
@@ -25,6 +25,10 @@ function setBadge(n) {
   } catch (e) {}
   return Promise.resolve();
 }
+
+/** 「まだ見ていないお知らせがある」印(アプリを開いたときに読んで、すぐ空きのご案内を調べてもらう)。
+   iPhone は通知から開いても URL が付かず、通知センターの通知も消えるため、この印で伝える */
+function markPending() { return caches.open('wash-flag').then(c => c.put('pending', new Response(String(Date.now())))).catch(() => {}); }
 
 /** アプリが画面に見えているか(見えている間に届いたお知らせは、すぐ既読にして数字を付けない) */
 async function visibleApps() {
@@ -54,6 +58,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     await setBadge(0);
     return;
   }
+  await markPending();
   await setBadge(badge);
 })()));
 
@@ -61,6 +66,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
+    await markPending();
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const app = list.find(c => new URL(c.url).pathname.replace(/index\.html$/, '') === new URL('./', self.registration.scope).pathname);
     if (app) { await app.focus(); app.postMessage({ type: 'push-open' }); return; }
