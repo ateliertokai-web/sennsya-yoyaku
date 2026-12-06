@@ -691,7 +691,12 @@ async function init() {
   if (cached && cached.models && !hold) {
     cfg = cached; applyCfg(); renderHome(); show('home'); warmUp();
     // 通知から開いた / 未読の通知が残っている: 設定の読み込みを待たずに、すぐ空きのご案内を調べる
-    early = takePending().then(f => f || !!q.get('n') || !!load('wash_waiting', 0) || pendingNotices()).then(p => { if (p) { if (q.get('n')) history.replaceState(null, '', location.pathname); clearNotices(); return checkHolds(true); } });
+    early = takePending().then(async f => {
+      const p = !!f || !!q.get('n') || !!load('wash_waiting', 0) || await pendingNotices();
+      if (!p) return;
+      if (q.get('n')) history.replaceState(null, '', location.pathname);
+      clearNotices(); return checkHolds(true, f && f.holds);
+    });
   }
   try { cfg = await (cached && !hold ? api('config') : waiting(api('config'))); save('wash_cfg', cfg); cfgAt = Date.now(); }
   catch (e) {
@@ -704,10 +709,19 @@ async function init() {
   warmUp();
   (early ? early.then(() => checkHolds()) : checkHolds()).then(firstGuide);
 }
-/** 通知が届いた印(sw.js が付ける)を読んで消す。3日より古い印は無視 */
+/** 通知が届いた印(sw.js が付ける)を読んで消す。3日より古い印は無視。
+   印があれば { holds: [案内中の空き] } を返す(holds はまだ期限内のものだけ)。なければ null */
 async function takePending() {
-  try { const c = await caches.open('wash-flag'), r = await c.match('pending'); if (!r) return false; await c.delete('pending'); return Date.now() - (+(await r.text()) || 0) < 3 * 864e5; } catch (e) { return false; }
+  try {
+    const c = await caches.open('wash-flag'), r = await c.match('pending'); if (!r) return null;
+    await c.delete('pending');
+    const t = await r.text(); let o; try { o = JSON.parse(t); } catch (e) { o = null; }
+    if (typeof o === 'number') o = { at: o, holds: [] };
+    if (!o || Date.now() - (+o.at || 0) > 3 * 864e5) return null;
+    return { holds: liveHolds(o.holds) };
+  } catch (e) { return null; }
 }
+const liveHolds = a => (Array.isArray(a) ? a : []).filter(h => h && h.token && h.untilAt && toDate(h.untilAt) - Date.now() > 0);
 /** 通知センターにこのアプリの通知が残っているか(=まだ見ていないお知らせがある) */
 async function pendingNotices() {
   try { if (!pushSupported()) return false; const reg = await navigator.serviceWorker.ready; return (await reg.getNotifications()).length > 0; } catch (e) { return false; }
@@ -1287,22 +1301,24 @@ const leftJa = ms => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.f
 const untilJa = s => (+s.slice(5, 7)) + '月' + (+s.slice(8, 10)) + '日 ' + s.slice(11, 16);
 /** この端末のお客様(メール+登録したお車)に案内中のキャンセル待ちがあるか調べ、あれば選んでもらう */
 let holdChecking = false;
-let holdAgain = false;
+let holdAgain = false, holdPre = null;
 /** 空きのご案内・期限切れを調べて出す。notice=true(通知から開いたとき)は「確認しています…」を出し、失敗したら「通知を確認」ボタンにする */
-async function checkHolds(notice) {
+async function checkHolds(notice, pre) {
+  pre = liveHolds(pre);
   const plates = [...new Set(cars.map(c => c.plate).concat(profile.plate ? [profile.plate] : []))];
   if (!newServer() || !profile.email || !plates.length || !$('dlg').hidden) return;
-  if (holdChecking) { holdAgain = true; if (notice) pushPill('wait'); return; } // 調べている途中に通知が来たら、終わってからもう一度調べる
+  if (holdChecking) { holdAgain = true; if (pre.length) holdPre = pre; if (notice && !pre.length) pushPill('wait'); return; } // 調べている途中に通知が来たら、終わってからもう一度調べる
   holdChecking = true;
-  if (notice) pushPill('wait');
+  if (notice && !pre.length) pushPill('wait');
+  if (pre.length) holdAgain = true; // 通知で届いた案内はすぐ出し、そのあと最新の状態をもう一度調べる
   try {
-    const r = await api('myHolds', { email: profile.email, plates });
+    const r = pre.length ? { holds: pre, expired: [] } : await api('myHolds', { email: profile.email, plates });
     pushPill('');
     if ((r.expired || []).length) await noticeExpired(r.expired, plates);
     for (const h of r.holds || []) { if (!(await offerHold(h))) break; }
     syncPush(); // 案内を選んだあとのバッジに合わせる
   } catch (e) { if (notice || $('pushPill').dataset.st) pushPill('retry'); /* 通知から来たときだけ「通知を確認」を出す。ほかは何も出さない */ }
-  finally { holdChecking = false; if (holdAgain) { holdAgain = false; setTimeout(() => checkHolds($('pushPill').dataset.st === 'wait'), 0); } else if ($('pushPill').dataset.st === 'wait') pushPill(''); }
+  finally { holdChecking = false; if (holdAgain) { holdAgain = false; const p2 = holdPre; holdPre = null; setTimeout(() => checkHolds($('pushPill').dataset.st === 'wait', p2), 0); } else if ($('pushPill').dataset.st === 'wait') pushPill(''); }
 }
 /** 通知から開いたときの小さな表示: 'wait'(確認しています…) / 'retry'(通知を確認 ボタン) / ''(消す) */
 function pushPill(st) {
@@ -1482,7 +1498,7 @@ document.addEventListener('visibilitychange', () => {
   clearNotices(); // アプリに戻ってきたら(どの画面でも)、数字と通知センターの通知を消す
   // 通知が届いていたら(通知を押して開いた / アイコンから開いた)、「確認しています…」を出してすぐ調べる
   // どの画面にいても調べる(通知を押すと、最後に見ていた画面のまま開くため)。キャンセル待ち中なら「確認しています…」を出す
-  if (cfg) takePending().then(p => checkHolds(p || !!load('wash_waiting', 0)));
+  if (cfg) takePending().then(f => checkHolds(!!f || !!load('wash_waiting', 0), f && f.holds));
   // しばらくぶりに戻ってきたら、管理画面で変えた文章などを取り直す(ホーム画面のアプリは閉じずに残るため)
   if (cfg && cfgAt && Date.now() - cfgAt > 60000) refreshCfg().catch(() => {});
 });
@@ -1527,8 +1543,8 @@ document.addEventListener('visibilitychange', () => {
 $('pushPill').onclick = () => { if ($('pushPill').dataset.st === 'retry') checkHolds(true); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   const t = e.data && e.data.type;
-  if (t === 'push-open' && cfg) { takePending(); clearNotices(); show('home'); checkHolds(true); }
-  if (t === 'push-arrived' && cfg) { clearNotices(); if (!$('home').hidden) checkHolds(true); } // 開いている間に届いた: すぐ既読、ホームなら案内を出す
+  if (t === 'push-open' && cfg) { clearNotices(); takePending().then(f => checkHolds(true, f && f.holds)); }
+  if (t === 'push-arrived' && cfg) { clearNotices(); checkHolds(true, e.data.holds); } // 開いている間に届いた: どの画面でもすぐ案内を出す // 開いている間に届いた: すぐ既読、ホームなら案内を出す
 });
 
 /* ---------- 通知(プッシュ)とアイコンのバッジ ----------

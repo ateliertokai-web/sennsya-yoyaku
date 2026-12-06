@@ -1,7 +1,7 @@
 /* ホーム画面に追加したときのためのサービスワーカー。
    - 画面のファイルは常に最新を取りに行き、圏外のときだけ前回の内容を使う。予約のやり取り(Google)は触らない。
    - 通知(プッシュ): 中身なしの通知が届いたら、予約サーバーに「何のお知らせか」を聞いて表示し、アイコンのバッジも更新する。 */
-const CACHE = 'wash-v1'; // sw v3
+const CACHE = 'wash-v1'; // sw v4
 self.window = self; // config.js(window.WASH_CONFIG = …)をここでも読めるように
 try { importScripts('config.js'); } catch (e) {}
 const API = (self.WASH_CONFIG && self.WASH_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbzHj9e15-2k4kkNa63ctM0P2KBXVbKfzGJGvhBNKXl0Er2u5_75qR7Kmev8Z0TzTdcg/exec';
@@ -27,8 +27,15 @@ function setBadge(n) {
 }
 
 /** 「まだ見ていないお知らせがある」印(アプリを開いたときに読んで、すぐ空きのご案内を調べてもらう)。
-   iPhone は通知から開いても URL が付かず、通知センターの通知も消えるため、この印で伝える */
-function markPending() { return caches.open('wash-flag').then(c => c.put('pending', new Response(String(Date.now())))).catch(() => {}); }
+   iPhone は通知から開いても URL が付かず、通知センターの通知も消えるため、この印で伝える。
+   holds: サーバーから届いた案内中の空き(アプリはこれで通信を待たずにすぐ案内を出す)。holds なしのときは、すでにある印を残す */
+async function markPending(holds) {
+  try {
+    const c = await caches.open('wash-flag');
+    if (!holds && await c.match('pending')) return;
+    await c.put('pending', new Response(JSON.stringify({ at: Date.now(), holds: holds || [] })));
+  } catch (e) {}
+}
 
 /** アプリが画面に見えているか(見えている間に届いたお知らせは、すぐ既読にして数字を付けない) */
 async function visibleApps() {
@@ -36,14 +43,14 @@ async function visibleApps() {
   return list.filter(c => c.visibilityState === 'visible');
 }
 self.addEventListener('push', e => e.waitUntil((async () => {
-  let messages = [], badge = 0;
+  let messages = [], badge = 0, holds = null;
   const open = await visibleApps().catch(() => []);
   try {
     const sub = await self.registration.pushManager.getSubscription();
     if (sub) {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushInbox', endpoint: sub.endpoint, seen: open.length > 0 }) });
       const j = await r.json();
-      if (j.ok) { messages = j.data.messages || []; badge = j.data.badge || 0; }
+      if (j.ok) { messages = j.data.messages || []; badge = j.data.badge || 0; holds = j.data.holds || []; }
     }
   } catch (err) { /* 聞けなかったときも、下の決まった文で必ず通知を出す(出さないと、端末が通知を止めることがある) */ }
   if (!messages.length) messages = [{ title: '洗車予約', body: '新しいお知らせがあります。アプリを開いてご確認ください。', tag: 'wash' }];
@@ -54,11 +61,11 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     // アプリを見ている最中: 通知はすぐ片付け、数字も付けず、画面にお知らせして案内を出してもらう
     const shown = await self.registration.getNotifications().catch(() => []);
     shown.forEach(n => n.close());
-    open.forEach(c => c.postMessage({ type: 'push-arrived' }));
+    open.forEach(c => c.postMessage({ type: 'push-arrived', holds: holds || [] }));
     await setBadge(0);
     return;
   }
-  await markPending();
+  await markPending(holds || []);
   await setBadge(badge);
 })()));
 
