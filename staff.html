@@ -72,6 +72,28 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .mk button{min-height:38px;padding:0 14px;border:0;border-radius:99px;background:var(--soft);font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
 .mk button.on{background:var(--ink);color:#fff}
 .mk button.on.ns{background:#c4412d}
+/* i-CROP 入力用(活動予定入力へ手で写すときの手助け。i-CROP とはつながない) */
+.icr{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:2px}
+.icr button{min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
+.icr button.done{border-color:transparent;background:#e7f2ec;color:#2f6b4a}
+.icbg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.35)}
+.icdlg{position:fixed;z-index:81;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:18px 18px 16px}
+.icdlg h3{margin:0 0 2px;font-size:16px}
+.icdlg .ics{margin:0 0 12px;font-size:12px;color:var(--sub)}
+.icdlg dl{margin:0;display:grid;grid-template-columns:84px minmax(0,1fr);gap:0;border-top:1px solid var(--line)}
+.icdlg dt,.icdlg dd{margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.icdlg dt{font-size:13px;color:var(--sub);font-weight:600}
+.icdlg dd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.icdlg dd b{font-weight:600}
+.icdlg dd small{flex-basis:100%;font-size:11.5px;color:var(--sub);line-height:1.5}
+.icdlg .cp{margin-left:auto;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--ink);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.icdlg .cp.ok{background:#2f6b4a}
+.icdlg .memo2{flex:1;min-width:0;word-break:break-all}
+.icdlg .ft{display:flex;gap:8px;margin-top:14px}
+.icdlg .ft button{flex:1;min-height:42px;border:0;border-radius:99px;background:var(--soft);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.icdlg .ft button.pri{background:var(--ink);color:#fff}
+.icdlg .ft button.pri.done{background:#2f6b4a}
+.icdlg .ft button:disabled{opacity:.35}
 .memo{grid-column:1/-1;font-size:12.5px;color:#7a5a17}
 @media print{.mk{display:none}}
 .row.now{background:#fffaf0;box-shadow:inset 4px 0 0 var(--gold)}
@@ -316,6 +338,7 @@ setTimeout(function () { var b = document.getElementById('boot'); if (b) b.class
     <div id="dList"></div>
   </div>
 </main>
+<div class="icbg" id="icBg" hidden></div><div class="icdlg" id="icDlg" role="dialog" aria-modal="true" aria-labelledby="icT" hidden></div>
 <div class="dsheet-bg" id="dBg" hidden></div>
 <div id="dForm" role="dialog" aria-modal="true" aria-labelledby="fTitle" hidden>
   <div class="hd"><h3 id="fTitle">電話の予約を入れる</h3><button class="dbtn sub sm" id="fClose">閉じる</button></div>
@@ -670,11 +693,13 @@ function draw(d) {
         + `<div class="name"><b>${esc(r.name)}</b> 様</div>`
         + `<div class="plate">${esc(r.plate)}</div>`
         + (r.memo ? `<div class="memo">メモ: ${esc(r.memo)}</div>` : '')
+        + (r.id && !r.hold ? `<div class="icr"><button type="button" data-ic="${esc(r.id)}" class="${icDone(r.id) ? 'done' : ''}">${icDone(r.id) ? '✓ i-CROP 入力済み' : 'i-CROP 入力用'}</button></div>` : '')
         // 来店の記録(今日までの予約だけ)。もう一度押すと取り消し
         + (canMk ? `<div class="mk"><button type="button" class="${r.mark === '来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="来店">${r.mark === '来店' ? '✓ ' : ''}来店</button><button type="button" class="ns ${r.mark === '未来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="未来店">${r.mark === '未来店' ? '✓ ' : ''}来られなかった</button></div>` : '')
         + '</div>';
     });
     $('list').innerHTML = '<div class="list">' + h + '</div>';
+    $('list').querySelectorAll('[data-ic]').forEach(b => b.onclick = () => icOpen(d, b.dataset.ic));
     $('list').querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => {
       const r = d.list.find(x => x.id === b.dataset.mk), v = r.mark === b.dataset.v ? '' : b.dataset.v;
       if (v === '未来店' && !confirm(r.name + ' 様を「来られなかった」にしますか?')) return;
@@ -686,6 +711,48 @@ function draw(d) {
   const t = new Date();
   $('upd').textContent = pad(t.getHours()) + ':' + pad(t.getMinutes()) + ' 更新(1分ごとに自動で更新します)';
 }
+
+/* ---------- i-CROP 入力用: 活動予定入力へ手で写すときに、同じ順番で並べてコピーできるようにする ----------
+   i-CROP とはつながない(お客様の情報を外へ送らない)。「入力済み」の印は、この端末に予約の番号(id)だけを覚える */
+const IC_KEY = 'wash_icrop_done';
+const icGet = () => { try { return JSON.parse(localStorage.getItem(IC_KEY) || '[]'); } catch (e) { return []; } };
+const icDone = id => icGet().indexOf(id) >= 0;
+const icSet = (id, on) => { try { let a = icGet().filter(x => x !== id); if (on) a.push(id); localStorage.setItem(IC_KEY, JSON.stringify(a.slice(-800))); } catch (e) {} };
+const icMemo = r => (('洗車 ' + r.model + (r.large ? '(大型)' : '') + ' ' + r.plate + (r.staff ? ' 担当:' + r.staff : '') + (r.memo ? ' ' + r.memo : '')).replace(/\s+/g, ' ').trim()).slice(0, 80);
+async function icCopy(btn, text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+  }
+  const o = btn.textContent; btn.textContent = ok ? 'コピーしました' : 'コピーできません'; btn.classList.toggle('ok', ok);
+  setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1400);
+}
+function icClose() { $('icDlg').hidden = true; $('icBg').hidden = true; if (icDay && icDay.date === cur) draw(DAYC[cur] || icDay); }
+let icDay = null;
+function icOpen(d, id) {
+  icDay = d;
+  const list = d.list.filter(x => x.id && !x.hold), i = list.findIndex(x => x.id === id), r = list[i]; if (!r) return;
+  const ymd = d.date.replace(/-/g, '/'), memo = icMemo(r), done = icDone(r.id);
+  $('icDlg').innerHTML = `<h3 id="icT">i-CROP 活動予定入力 用</h3><p class="ics">${i + 1} / ${list.length} 件目 ・ 上から順に、i-CROP の「活動予定入力」へ写してください</p>
+  <dl>
+    <dt>社員名</dt><dd>ご自分の名前を選びます</dd>
+    <dt>活動項目</dt><dd><b>来店</b><small>右側の項目は、お店で決めているものを選んでください</small></dd>
+    <dt>日付</dt><dd><b>${esc(ymd)}</b><button type="button" class="cp" data-cp="${esc(ymd)}">コピー</button></dd>
+    <dt>時間</dt><dd><b>${esc(r.start)} 〜 ${esc(r.end)}</b><small>ちょうどの時刻が選べないときは、近い時刻を選んでください</small></dd>
+    <dt>お客様</dt><dd><b>${esc(r.name)} 様</b><small>${esc(r.plate)} ・ i-CROP では、お名前を<b>ひらがな2文字以上</b>入れて「検索」します</small></dd>
+    <dt>備考メモ</dt><dd><span class="memo2">${esc(memo)}</span><button type="button" class="cp" data-cp="${esc(memo)}">コピー</button><small>${memo.length} / 80文字</small></dd>
+  </dl>
+  <div class="ft"><button type="button" data-icgo="-1" ${i > 0 ? '' : 'disabled'}>‹ 前</button><button type="button" class="pri ${done ? 'done' : ''}" data-icdone>${done ? '✓ 入力済み' : '入力済みにする'}</button><button type="button" data-icgo="1" ${i < list.length - 1 ? '' : 'disabled'}>次 ›</button></div>
+  <div class="ft" style="margin-top:8px"><button type="button" data-icx>閉じる</button></div>`;
+  $('icBg').hidden = false; $('icDlg').hidden = false;
+  $('icDlg').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => icCopy(b, b.dataset.cp));
+  $('icDlg').querySelectorAll('[data-icgo]').forEach(b => b.onclick = () => icOpen(d, list[i + +b.dataset.icgo].id));
+  $('icDlg').querySelector('[data-icdone]').onclick = () => { icSet(r.id, !done); if (!done && i < list.length - 1) icOpen(d, list[i + 1].id); else icOpen(d, r.id); };
+  $('icDlg').querySelector('[data-icx]').onclick = icClose;
+}
+$('icBg').onclick = icClose;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('icDlg').hidden) icClose(); });
 
 function enter() { $('login').hidden = true; $('app').hidden = view !== 'day'; $('head').hidden = false; if (view === 'day') load(); }
 function logout(msg) {
