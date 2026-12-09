@@ -727,7 +727,7 @@ function draw(d) {
         + `<div class="name"><b>${esc(r.name)}</b> 様</div>`
         + `<div class="plate">${esc(r.plate)}</div>`
         + (r.memo ? `<div class="memo">メモ: ${esc(r.memo)}</div>` : '')
-        + (r.id && !r.hold ? `<div class="icr"><button type="button" data-ic="${esc(r.id)}" class="${icDone(r.id) ? 'done' : icDup(r).length ? 'dup' : ''}">${icDone(r.id) ? '✓ i-CROP 入力済み' : icDup(r).length ? '⚠ 重複あり・i-CROP 入力用' : 'i-CROP 入力用'}</button></div>` : '')
+        + (ICROP_ON && r.id && !r.hold ? `<div class="icr"><button type="button" data-ic="${esc(r.id)}" class="${icDone(r.id) ? 'done' : icDup(r).length ? 'dup' : ''}">${icDone(r.id) ? '✓ i-CROP 入力済み' : icDup(r).length ? '⚠ 重複あり・i-CROP 入力用' : 'i-CROP 入力用'}</button></div>` : '')
         // 来店の記録(今日までの予約だけ)。もう一度押すと取り消し
         + (canMk ? `<div class="mk"><button type="button" class="${r.mark === '来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="来店">${r.mark === '来店' ? '✓ ' : ''}来店</button><button type="button" class="ns ${r.mark === '未来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="未来店">${r.mark === '未来店' ? '✓ ' : ''}来られなかった</button></div>` : '')
         + '</div>';
@@ -748,6 +748,7 @@ function draw(d) {
 
 /* ---------- i-CROP 入力用: 活動予定入力へ手で写すときに、同じ順番で並べてコピーできるようにする ----------
    i-CROP とはつながない(お客様の情報を外へ送らない)。「入力済み」の印は、この端末に予約の番号(id)だけを覚える */
+const ICROP_ON = false; // i-CROP 入力用ボタンを出すとき true にする
 const IC_KEY = 'wash_icrop_done';
 const icGet = () => { try { return JSON.parse(localStorage.getItem(IC_KEY) || '[]'); } catch (e) { return []; } };
 const icDone = id => icGet().indexOf(id) >= 0;
@@ -817,16 +818,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('icDlg'
 const MAN_IDS = ['staff-use', 'icrop', 'pc-icon'];
 function manLoad() {
   if (window.WASH_MANUAL) return Promise.resolve();
-  return new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = 'manual.js?v=20261209-2'; sc.onload = ok; sc.onerror = () => ng(new Error('説明書を読み込めませんでした。電波の良い場所でもう一度押してください。')); document.head.appendChild(sc); });
+  return new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = 'manual.js?v=20261209-3'; sc.onload = ok; sc.onerror = () => ng(new Error('説明書を読み込めませんでした。電波の良い場所でもう一度押してください。')); document.head.appendChild(sc); });
 }
 async function manOpen(id) {
   $('manBg').hidden = false; $('man').hidden = false; $('manBody').innerHTML = '<p class="mlead">読み込み中…</p>';
   try { await manLoad(); } catch (e) { $('manBody').innerHTML = '<p class="mlead">' + esc(e.message) + '</p>'; return; }
   const mdb = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), V = esc(window.WASH_MANUAL_VER || 1);
-  const list = MAN_IDS.map(k => window.WASH_MANUAL.find(m => m.id === k)).filter(Boolean);
+  const list = MAN_IDS.map(k => window.WASH_MANUAL.find(m => m.id === k)).filter(m => m && !m.off);
   $('manBody').innerHTML = '<p class="mlead">見出しを押すと開きます。写真を押すと大きく見られます。設定の変更など、ほかのことは管理画面の「説明書」に載っています。</p>' + list.map(m => {
     const steps = m.steps.map(x => { const o = typeof x === 'string' ? { t: x } : x; return `<li>${mdb(o.t)}${o.img ? `<figure><img src="manual/${esc(o.img)}.jpg?v=${V}" alt="${esc(o.cap || '')}" loading="lazy" data-zoom><figcaption>${esc(o.cap || '')}</figcaption></figure>` : ''}</li>`; }).join('');
-    return `<details id="man-${esc(m.id)}" ${m.id === id ? 'open' : ''}><summary><div><b>${esc(m.title.replace(/(スタッフに説明するとき)/, ''))}</b><small>${esc(m.when)}</small></div></summary><div class="hb"><p class="hw"><b>こんなとき:</b> ${esc(m.when)}</p><ol>${steps}</ol>`
+    return `<details id="man-${esc(m.id)}" ${m.id === id ? 'open' : ''}><summary><div><b>${esc(m.title.replace(/[(（]スタッフに説明するとき[)）]/, ''))}</b><small>${esc(m.when)}</small></div></summary><div class="hb"><p class="hw"><b>こんなとき:</b> ${esc(m.when)}</p><ol>${steps}</ol>`
       + ((m.notes || []).length ? `<div class="hn"><b>気をつけること</b>${m.notes.map(n => `<p>・${mdb(n)}</p>`).join('')}</div>` : '') + '</div></details>';
   }).join('');
   $('manBody').querySelectorAll('[data-zoom]').forEach(img => img.onclick = () => window.open(img.src, '_blank'));
