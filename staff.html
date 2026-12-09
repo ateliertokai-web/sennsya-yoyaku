@@ -76,6 +76,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .icr{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:2px}
 .icr button{min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
 .icr button.done{border-color:transparent;background:#e7f2ec;color:#2f6b4a}
+.icr button.dup{border-color:#f0c4bd;background:#fdecea;color:#9a2b1f}
 .icbg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.35)}
 .icdlg{position:fixed;z-index:81;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:18px 18px 16px}
 .icdlg h3{margin:0 0 2px;font-size:16px}
@@ -94,6 +95,38 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .icdlg .ft button.pri{background:var(--ink);color:#fff}
 .icdlg .ft button.pri.done{background:#2f6b4a}
 .icdlg .ft button:disabled{opacity:.35}
+.icdlg .ich{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.icdlg .icrl{flex:none;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
+.icdlg .icw{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fdecea;color:#9a2b1f;font-size:13px;line-height:1.55}
+.icdlg .icw b{display:block;font-size:14px}
+.icdlg .icw.same{background:#e7f2ec;color:#2f6b4a}
+.tbtn.busy{opacity:.55;pointer-events:none}
+/* 説明書 */
+.mbtn svg{vertical-align:-3px;margin-right:3px}
+.manbg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.35)}
+.man{position:fixed;z-index:91;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100% - 20px));height:calc(100% - 20px);display:flex;flex-direction:column;background:#f5f4f1;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden}
+.man .mh{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#fff;box-shadow:0 1px 0 var(--line)}
+.man .mh h3{margin:0;font-size:16px;flex:1}
+.man .mh button{min-height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--soft);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.man .mb{flex:1;overflow:auto;padding:14px 14px 30px}
+.man .mlead{margin:0 4px 12px;font-size:12.5px;color:var(--sub);line-height:1.7}
+.man details{margin-bottom:10px;background:#fff;border-radius:16px;box-shadow:0 0 0 1px var(--line)}
+.man summary{list-style:none;display:flex;align-items:center;gap:12px;padding:15px 16px;cursor:pointer}
+.man summary::-webkit-details-marker{display:none}
+.man summary::after{content:"＋";margin-left:auto;font-weight:700;color:var(--sub)}
+.man details[open]>summary::after{content:"－"}
+.man summary b{display:block;font-size:15px;line-height:1.5}
+.man summary small{display:block;margin-top:2px;font-size:12px;line-height:1.6;color:var(--sub)}
+.man .hb{padding:0 16px 18px}
+.man ol{margin:0;padding:0;list-style:none;counter-reset:st}
+.man li{position:relative;margin:0 0 16px;padding-left:38px;counter-increment:st;font-size:14px;line-height:1.85;white-space:pre-line}
+.man li::before{content:counter(st);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:12.5px;font-weight:700;line-height:26px;text-align:center}
+.man figure{margin:10px 0 0}
+.man figure img{display:block;max-width:100%;max-height:520px;border-radius:12px;box-shadow:0 0 0 1px var(--line);background:#fff;cursor:zoom-in}
+.man figcaption{margin-top:6px;font-size:12px;color:var(--sub)}
+.man .hn{margin-top:6px;padding:12px 14px;border-radius:12px;background:#fdf1dd;color:#6b4300;font-size:13px;line-height:1.8}
+.man .hn p{margin:0 0 4px}
+.man .hw{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:13px;line-height:1.7}
 .memo{grid-column:1/-1;font-size:12.5px;color:#7a5a17}
 @media print{.mk{display:none}}
 .row.now{background:#fffaf0;box-shadow:inset 4px 0 0 var(--gold)}
@@ -107,7 +140,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .pbtn{display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600}
 .top h1,.tbtn{white-space:nowrap}
 .top>div{display:flex;flex:none}
-@media (max-width:420px){.top h1 small,.pbtn .wide{display:none}.tbtn{padding:0 9px}}
+@media (max-width:420px){.top h1 small,.pbtn .wide,.mbtn .wide{display:none}.tbtn{padding:0 9px}}
 .sheet{display:none}
 /* スマホ: 印刷の代わりに、A4横の表を画面いっぱいに見せて PDF で保存・共有する */
 .pv{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#2b2b2e;color:#fff}
@@ -290,7 +323,7 @@ body.desk .dnav,body.desk #print{display:none}
 <script>try { if (localStorage.getItem('wash_staff_pw') || sessionStorage.getItem('wash_staff_pw')) document.documentElement.classList.add('booting'); } catch (e) {}
 setTimeout(function () { var b = document.getElementById('boot'); if (b) b.classList.add('long'); }, 2500);</script>
 <div class="head" id="head" hidden>
-  <header class="top"><h1>洗車予約 <small id="who">スタッフ</small></h1><div><button class="tbtn pbtn" id="print" aria-label="この日の一覧を印刷・PDFにする"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>印刷<span class="wide">・PDF</span></button><button class="tbtn" id="reload">更新</button><button class="tbtn" id="logout">ログアウト</button></div></header>
+  <header class="top"><h1>洗車予約 <small id="who">スタッフ</small></h1><div><button class="tbtn pbtn" id="print" aria-label="この日の一覧を印刷・PDFにする"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>印刷<span class="wide">・PDF</span></button><button class="tbtn mbtn" id="manBtn" aria-label="説明書"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="wide">説明書</span></button><button class="tbtn" id="reload">更新</button><button class="tbtn" id="logout">ログアウト</button></div></header>
   <nav class="dnav" aria-label="日付">
     <button id="prev" aria-label="前の日">‹</button>
     <div class="dmid">
@@ -338,6 +371,7 @@ setTimeout(function () { var b = document.getElementById('boot'); if (b) b.class
     <div id="dList"></div>
   </div>
 </main>
+<div class="manbg" id="manBg" hidden></div><div class="man" id="man" role="dialog" aria-modal="true" aria-labelledby="manT" hidden><div class="mh"><h3 id="manT">説明書(スタッフ画面)</h3><button type="button" id="manX">閉じる</button></div><div class="mb" id="manBody"></div></div>
 <div class="icbg" id="icBg" hidden></div><div class="icdlg" id="icDlg" role="dialog" aria-modal="true" aria-labelledby="icT" hidden></div>
 <div class="dsheet-bg" id="dBg" hidden></div>
 <div id="dForm" role="dialog" aria-modal="true" aria-labelledby="fTitle" hidden>
@@ -693,7 +727,7 @@ function draw(d) {
         + `<div class="name"><b>${esc(r.name)}</b> 様</div>`
         + `<div class="plate">${esc(r.plate)}</div>`
         + (r.memo ? `<div class="memo">メモ: ${esc(r.memo)}</div>` : '')
-        + (r.id && !r.hold ? `<div class="icr"><button type="button" data-ic="${esc(r.id)}" class="${icDone(r.id) ? 'done' : ''}">${icDone(r.id) ? '✓ i-CROP 入力済み' : 'i-CROP 入力用'}</button></div>` : '')
+        + (r.id && !r.hold ? `<div class="icr"><button type="button" data-ic="${esc(r.id)}" class="${icDone(r.id) ? 'done' : icDup(r).length ? 'dup' : ''}">${icDone(r.id) ? '✓ i-CROP 入力済み' : icDup(r).length ? '⚠ 重複あり・i-CROP 入力用' : 'i-CROP 入力用'}</button></div>` : '')
         // 来店の記録(今日までの予約だけ)。もう一度押すと取り消し
         + (canMk ? `<div class="mk"><button type="button" class="${r.mark === '来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="来店">${r.mark === '来店' ? '✓ ' : ''}来店</button><button type="button" class="ns ${r.mark === '未来店' ? 'on' : ''}" data-mk="${esc(r.id)}" data-v="未来店">${r.mark === '未来店' ? '✓ ' : ''}来られなかった</button></div>` : '')
         + '</div>';
@@ -718,6 +752,14 @@ const IC_KEY = 'wash_icrop_done';
 const icGet = () => { try { return JSON.parse(localStorage.getItem(IC_KEY) || '[]'); } catch (e) { return []; } };
 const icDone = id => icGet().indexOf(id) >= 0;
 const icSet = (id, on) => { try { let a = icGet().filter(x => x !== id); if (on) a.push(id); localStorage.setItem(IC_KEY, JSON.stringify(a.slice(-800))); } catch (e) {} };
+/* 書き出したお客様: お名前そのものは残さず、お名前から作った短い印(ハッシュ)と予約の番号・日付だけを、この端末に覚える */
+const IC_NKEY = 'wash_icrop_names';
+const icHash = n => { let h = 0x811c9dc5; for (const c of String(n || '').replace(/[\s\u3000]+/g, '').replace(/様$/, '')) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+const icNames = () => { try { return JSON.parse(localStorage.getItem(IC_NKEY) || '[]'); } catch (e) { return []; } };
+const icNote = r => { try { const h = icHash(r.name), a = icNames().filter(x => x.id !== r.id); a.push({ h, id: r.id, d: icDay ? icDay.date : '' }); localStorage.setItem(IC_NKEY, JSON.stringify(a.slice(-800))); } catch (e) {} };
+const icForget = r => { try { localStorage.setItem(IC_NKEY, JSON.stringify(icNames().filter(x => x.id !== r.id))); } catch (e) {} };
+/** 同じお客様(お名前)を、別の予約で前に書き出していたら、その日付の一覧を返す */
+const icDup = r => { const h = icHash(r.name); return icNames().filter(x => x.h === h && x.id !== r.id).map(x => x.d).filter(Boolean); };
 const icMemo = r => (('洗車 ' + r.model + (r.large ? '(大型)' : '') + ' ' + r.plate + (r.staff ? ' 担当:' + r.staff : '') + (r.memo ? ' ' + r.memo : '')).replace(/\s+/g, ' ').trim()).slice(0, 80);
 async function icCopy(btn, text) {
   let ok = false;
@@ -733,8 +775,11 @@ let icDay = null;
 function icOpen(d, id) {
   icDay = d;
   const list = d.list.filter(x => x.id && !x.hold), i = list.findIndex(x => x.id === id), r = list[i]; if (!r) return;
-  const ymd = d.date.replace(/-/g, '/'), memo = icMemo(r), done = icDone(r.id);
-  $('icDlg').innerHTML = `<h3 id="icT">i-CROP 活動予定入力 用</h3><p class="ics">${i + 1} / ${list.length} 件目 ・ 上から順に、i-CROP の「活動予定入力」へ写してください</p>
+  const ymd = d.date.replace(/-/g, '/'), memo = icMemo(r), done = icDone(r.id), dup = icDup(r), noted = icNames().some(x => x.id === r.id);
+  const warn = dup.length ? `<div class="icw" role="alert"><b>⚠ 重複しています</b>${esc(r.name)} 様は、${dup.map(x => esc(mdJa(x))).join('・')} の予約で、すでに i-CROP へ書き出しています。二重に入力しないよう、i-CROP の予定を確認してください。</div>`
+    : (done || noted) ? `<div class="icw" role="alert"><b>⚠ この予約は${done ? '入力済み' : '書き出し済み'}です</b>もう一度入力すると、i-CROP で重複します。i-CROP の予定を確認してください。</div>` : '';
+  $('icDlg').innerHTML = `<div class="ich"><div><h3 id="icT">i-CROP 活動予定入力 用</h3><p class="ics">${i + 1} / ${list.length} 件目 ・ 上から順に、i-CROP の「活動予定入力」へ写してください</p></div><button type="button" class="icrl" data-icrl>更新</button></div>
+  ${warn}
   <dl>
     <dt>社員名</dt><dd>ご自分の名前を選びます</dd>
     <dt>活動項目</dt><dd><b>来店</b><small>右側の項目は、お店で決めているものを選んでください</small></dd>
@@ -744,15 +789,53 @@ function icOpen(d, id) {
     <dt>備考メモ</dt><dd><span class="memo2">${esc(memo)}</span><button type="button" class="cp" data-cp="${esc(memo)}">コピー</button><small>${memo.length} / 80文字</small></dd>
   </dl>
   <div class="ft"><button type="button" data-icgo="-1" ${i > 0 ? '' : 'disabled'}>‹ 前</button><button type="button" class="pri ${done ? 'done' : ''}" data-icdone>${done ? '✓ 入力済み' : '入力済みにする'}</button><button type="button" data-icgo="1" ${i < list.length - 1 ? '' : 'disabled'}>次 ›</button></div>
-  <div class="ft" style="margin-top:8px"><button type="button" data-icx>閉じる</button></div>`;
+  <div class="ft" style="margin-top:8px"><button type="button" data-icman>使い方</button><button type="button" data-icx>閉じる</button></div>`;
   $('icBg').hidden = false; $('icDlg').hidden = false;
-  $('icDlg').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => icCopy(b, b.dataset.cp));
+  $('icDlg').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => {
+    if ((dup.length || done || noted) && !b.dataset.ok) { if (!confirm('重複しています。\n' + r.name + ' 様は、' + (dup.length ? dup.map(mdJa).join('・') + ' の予約で' : 'この予約で') + 'すでに i-CROP へ書き出しています。\n\nそれでもコピーしますか?')) return; $('icDlg').querySelectorAll('[data-cp]').forEach(x => x.dataset.ok = '1'); }
+    icCopy(b, b.dataset.cp); if (!noted) icNote(r);
+  });
+  $('icDlg').querySelector('[data-icrl]').onclick = async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = '更新中…';
+    await load(d.date, true);
+    const nd = DAYC[d.date];
+    if (!nd || $('icDlg').hidden) return;
+    if (nd.list.some(x => x.id === r.id && !x.hold)) icOpen(nd, r.id);
+    else { const rest = nd.list.filter(x => x.id && !x.hold); if (rest.length) { alert('この予約は取り消し・変更されました。'); icOpen(nd, rest[Math.min(i, rest.length - 1)].id); } else { alert('この日の予約はなくなりました。'); icClose(); } }
+  };
   $('icDlg').querySelectorAll('[data-icgo]').forEach(b => b.onclick = () => icOpen(d, list[i + +b.dataset.icgo].id));
-  $('icDlg').querySelector('[data-icdone]').onclick = () => { icSet(r.id, !done); if (!done && i < list.length - 1) icOpen(d, list[i + 1].id); else icOpen(d, r.id); };
+  $('icDlg').querySelector('[data-icdone]').onclick = () => {
+    if (!done && dup.length && !confirm('重複しています。\n' + r.name + ' 様は、' + dup.map(mdJa).join('・') + ' の予約ですでに i-CROP へ書き出しています。\n\n入力済みにしますか?')) return;
+    icSet(r.id, !done); if (!done) icNote(r); else icForget(r); if (!done && i < list.length - 1) icOpen(d, list[i + 1].id); else icOpen(d, r.id); };
   $('icDlg').querySelector('[data-icx]').onclick = icClose;
+  $('icDlg').querySelector('[data-icman]').onclick = () => manOpen('icrop');
 }
 $('icBg').onclick = icClose;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('icDlg').hidden) icClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('icDlg').hidden && $('man').hidden) icClose(); });
+
+/* ---------- 説明書: 管理画面と同じ説明書(manual.js)から、スタッフ画面で使うところだけを出す ---------- */
+const MAN_IDS = ['staff-use', 'icrop', 'pc-icon'];
+function manLoad() {
+  if (window.WASH_MANUAL) return Promise.resolve();
+  return new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = 'manual.js?v=20261209-2'; sc.onload = ok; sc.onerror = () => ng(new Error('説明書を読み込めませんでした。電波の良い場所でもう一度押してください。')); document.head.appendChild(sc); });
+}
+async function manOpen(id) {
+  $('manBg').hidden = false; $('man').hidden = false; $('manBody').innerHTML = '<p class="mlead">読み込み中…</p>';
+  try { await manLoad(); } catch (e) { $('manBody').innerHTML = '<p class="mlead">' + esc(e.message) + '</p>'; return; }
+  const mdb = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), V = esc(window.WASH_MANUAL_VER || 1);
+  const list = MAN_IDS.map(k => window.WASH_MANUAL.find(m => m.id === k)).filter(Boolean);
+  $('manBody').innerHTML = '<p class="mlead">見出しを押すと開きます。写真を押すと大きく見られます。設定の変更など、ほかのことは管理画面の「説明書」に載っています。</p>' + list.map(m => {
+    const steps = m.steps.map(x => { const o = typeof x === 'string' ? { t: x } : x; return `<li>${mdb(o.t)}${o.img ? `<figure><img src="manual/${esc(o.img)}.jpg?v=${V}" alt="${esc(o.cap || '')}" loading="lazy" data-zoom><figcaption>${esc(o.cap || '')}</figcaption></figure>` : ''}</li>`; }).join('');
+    return `<details id="man-${esc(m.id)}" ${m.id === id ? 'open' : ''}><summary><div><b>${esc(m.title.replace(/(スタッフに説明するとき)/, ''))}</b><small>${esc(m.when)}</small></div></summary><div class="hb"><p class="hw"><b>こんなとき:</b> ${esc(m.when)}</p><ol>${steps}</ol>`
+      + ((m.notes || []).length ? `<div class="hn"><b>気をつけること</b>${m.notes.map(n => `<p>・${mdb(n)}</p>`).join('')}</div>` : '') + '</div></details>';
+  }).join('');
+  $('manBody').querySelectorAll('[data-zoom]').forEach(img => img.onclick = () => window.open(img.src, '_blank'));
+  if (id && $('man-' + id)) $('man-' + id).scrollIntoView();
+}
+function manClose() { $('man').hidden = true; $('manBg').hidden = true; }
+$('manBtn').onclick = () => manOpen();
+$('manX').onclick = manClose; $('manBg').onclick = manClose;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('man').hidden) manClose(); });
 
 function enter() { $('login').hidden = true; $('app').hidden = view !== 'day'; $('head').hidden = false; if (view === 'day') load(); }
 function logout(msg) {
@@ -779,7 +862,11 @@ $('go').onclick = async () => {
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
 $('sid').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw').focus(); });
 $('logout').onclick = () => logout();
-$('reload').onclick = () => view === 'desk' ? (drawMonth(), deskList().catch(e => alert(e.message))) : load();
+$('reload').onclick = async () => {
+  const b = $('reload'); b.classList.add('busy'); b.textContent = '更新中…';
+  try { if (view === 'desk') { drawMonth(); await deskList().catch(e => alert(e.message)); } else await load(cur, true); }
+  finally { b.classList.remove('busy'); b.textContent = '更新'; }
+};
 // 印刷・PDF: 印刷の画面を開く(PDFはそこから保存できる)
 // (iPhone は押した直後でないと印刷の画面を開けないので、表示中の内容ですぐ印刷する。内容は1分ごとに自動で最新になる)
 $('print').onclick = () => {
