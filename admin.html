@@ -374,9 +374,21 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 .loader.long small{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media print{.loader{display:none!important}}
+/* 開いた直後: データを読み込むまで、画面の真ん中に大きく出す */
+.boot{display:none;position:fixed;inset:0;z-index:70;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--bg);text-align:center}
+.booting .boot{display:flex}
+.booting #login,.booting .loader{display:none!important}
+.boot .bt{font-size:15px;font-weight:600;color:var(--sub);letter-spacing:.12em}
+.boot .ring{width:46px;height:46px;border:4px solid #e4e2dc;border-top-color:#b8954a;border-radius:50%;animation:spin .9s linear infinite}
+.boot b{font-size:17px;font-weight:600;letter-spacing:.06em}
+.boot small{min-height:1.5em;font-size:13px;color:var(--sub);opacity:0;transition:opacity .3s}
+.boot.long small{opacity:1}
 </style>
 </head>
 <body>
+<div class="boot" id="boot" role="status" aria-live="polite"><div class="bt">洗車予約 管理</div><div class="ring" aria-hidden="true"></div><b>データを読み込んでいます…</b><small>通信に数秒かかることがあります。<br>そのままお待ちください。</small></div>
+<script>try { if (sessionStorage.getItem('wash_admin_tk') && sessionStorage.getItem('wash_admin_pw')) document.documentElement.classList.add('booting'); } catch (e) {}
+setTimeout(function () { var b = document.getElementById('boot'); if (b) b.classList.add('long'); }, 2500);</script>
 <div class="head">
 <header class="top"><h1>洗車予約 <small>管理</small></h1><div class="who"><span id="whoName"></span><button id="logout" hidden>ログアウト</button></div></header>
 <nav class="tabs" id="tabs" hidden>
@@ -644,7 +656,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js?v=20261206-1"></script>
-<script src="manual.js?v=20261206-1"></script>
+<script src="manual.js?v=20261209-1"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="ledger.js?v=20261204-1"></script>
@@ -677,6 +689,9 @@ const Loading = (() => {
     stop() { if (n > 0 && --n === 0) { clearTimeout(t1); clearTimeout(t2); el().classList.remove('show', 'long'); } }
   };
 })();
+/* 開いた直後の読み込み表示を消す(データが出た・ログイン画面に戻った・失敗したとき) */
+const bootDone = () => document.documentElement.classList.remove('booting');
+setTimeout(bootDone, 30000); // 念のため
 async function waiting(p) { Loading.start(); try { return await p; } finally { Loading.stop(); } }
 const WD = ['日','月','火','水','木','金','土'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -713,6 +728,7 @@ async function apiRaw(action, data, retried) {
 }
 /** ログイン画面に戻す */
 function showLogin(msg) {
+  bootDone();
   $('app').hidden = true; $('tabs').hidden = true; $('logout').hidden = true; $('whoName').textContent = '';
   $('login').hidden = false; $('loginErr').textContent = msg || '';
   $('otpBox').hidden = true; $('tfaSetup').hidden = true;
@@ -727,7 +743,7 @@ async function enter() {
   $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false; $('tabs').hidden = false;
   const t = new Date(), f = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   $('from').value = f(t); const e = new Date(t); e.setMonth(e.getMonth() + 3); $('to').value = f(e);
-  await loadRes();
+  try { await loadRes(); } finally { bootDone(); }
   ensureG().then(dot).catch(() => {});
   if (email) $('whoName').textContent = email;
   else if (GA.enabled) api('whoami').then(w => { $('whoName').textContent = w.email || ''; }).catch(() => {});
@@ -746,7 +762,8 @@ async function loggedIn(d) {
   tk = d.tk; sessionStorage.setItem('wash_admin_pw', pw); sessionStorage.setItem('wash_admin_tk', tk);
   if (email) sessionStorage.setItem('wash_admin_email', email); else sessionStorage.removeItem('wash_admin_email');
   $('otp').value = ''; $('tfaOtp').value = ''; $('tfaKey').value = ''; $('tfaQr').innerHTML = ''; loginStep('pw'); $('pw').value = '';
-  await api('adminGet'); await enter();
+  document.documentElement.classList.add('booting');
+  try { await api('adminGet'); await enter(); } finally { bootDone(); }
 }
 $('loginBtn').onclick = busy($('loginBtn'), async () => {
   pw = $('pw').value; email = $('lEmail').value.trim().toLowerCase(); $('loginErr').textContent = '';
@@ -1765,8 +1782,8 @@ $('saveTxt').onclick = busy($('saveTxt'), saveAll);
 if (GA.enabled) {
   // Google ログイン: ログインできたら管理画面へ(タブの中にトークンが残っていればそのまま入る)
   GA.onSignIn = () => { $('loginErr').textContent = ''; api('adminGet').then(enter).catch(e => { $('loginErr').textContent = e.message; }); };
-  if (email && pw) api('adminGet').then(enter).catch(() => {}); else if (GA.token) api('adminGet').then(enter).catch(() => {}); else showLogin('');
-} else if (pw && tk) api('adminGet').then(enter).catch(() => clearPw());
+  if (email && pw) api('adminGet').then(enter).catch(bootDone); else if (GA.token) api('adminGet').then(enter).catch(bootDone); else showLogin('');
+} else if (pw && tk) api('adminGet').then(enter).catch(() => { clearPw(); bootDone(); });
 </script>
 </body>
 </html>

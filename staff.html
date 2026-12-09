@@ -174,6 +174,15 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .loader.long small{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media print{.loader{display:none!important}}
+/* 開いた直後: データを読み込むまで、画面の真ん中に大きく出す */
+.boot{display:none;position:fixed;inset:0;z-index:70;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--bg);text-align:center}
+.booting .boot{display:flex}
+.booting #login,.booting .loader{display:none!important}
+.boot .bt{font-size:15px;font-weight:600;color:var(--sub);letter-spacing:.12em}
+.boot .ring{width:46px;height:46px;border:4px solid #e4e2dc;border-top-color:#b8954a;border-radius:50%;animation:spin .9s linear infinite}
+.boot b{font-size:17px;font-weight:600;letter-spacing:.06em}
+.boot small{min-height:1.5em;font-size:13px;color:var(--sub);opacity:0;transition:opacity .3s}
+.boot.long small{opacity:1}
 /* 予定表 / 電話予約・検索 の切り替え */
 .vtabs{display:flex;gap:6px;max-width:720px;margin:0 auto;padding:2px 16px 10px}
 .vtabs button{flex:1;min-height:40px;border:0;border-radius:99px;background:#ebe9e4;font-size:14px;font-weight:600;color:var(--sub)}
@@ -255,6 +264,9 @@ body.desk .dnav,body.desk #print{display:none}
 </style>
 </head>
 <body>
+<div class="boot" id="boot" role="status" aria-live="polite"><div class="bt">洗車予約 スタッフ</div><div class="ring" aria-hidden="true"></div><b>データを読み込んでいます…</b><small>通信に数秒かかることがあります。<br>そのままお待ちください。</small></div>
+<script>try { if (localStorage.getItem('wash_staff_pw') || sessionStorage.getItem('wash_staff_pw')) document.documentElement.classList.add('booting'); } catch (e) {}
+setTimeout(function () { var b = document.getElementById('boot'); if (b) b.classList.add('long'); }, 2500);</script>
 <div class="head" id="head" hidden>
   <header class="top"><h1>洗車予約 <small id="who">スタッフ</small></h1><div><button class="tbtn pbtn" id="print" aria-label="この日の一覧を印刷・PDFにする"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>印刷<span class="wide">・PDF</span></button><button class="tbtn" id="reload">更新</button><button class="tbtn" id="logout">ログアウト</button></div></header>
   <nav class="dnav" aria-label="日付">
@@ -353,6 +365,9 @@ const Loading = (() => {
     stop() { if (n > 0 && --n === 0) { clearTimeout(t1); clearTimeout(t2); el().classList.remove('show', 'long'); } }
   };
 })();
+/* 開いた直後の読み込み表示を消す(データが出た・ログイン画面に戻った・失敗したとき) */
+const bootDone = () => document.documentElement.classList.remove('booting');
+setTimeout(bootDone, 30000); // 念のため
 async function waiting(p) { Loading.start(); try { return await p; } finally { Loading.stop(); } }
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const pad = n => String(n).padStart(2, '0');
@@ -404,6 +419,7 @@ async function load(date, quiet) {
     if (!quiet) { prefetchDay(addDay(cur, 1)); prefetchDay(addDay(cur, -1)); }
   } catch (e) {
     if (my !== loadSeq) return;
+    bootDone();
     if (/パスワード/.test(e.message)) return logout(e.message);
     if (!hit) $('list').innerHTML = '<div class="list"><p class="empty">' + esc(e.message) + '</p></div>';
   }
@@ -632,6 +648,7 @@ $('pvPdf').onclick = async () => {
 };
 let sheetDate = null;
 function draw(d) {
+  bootDone();
   if (d.me) $('who').textContent = d.me.name ? d.me.name + ' さん' : (d.me.id || 'スタッフ'); // 誰が使っているか
   drawHead(); drawSheet(d);
   const n = d.list.length, big = d.list.filter(x => x.large).length;
@@ -672,6 +689,7 @@ function draw(d) {
 
 function enter() { $('login').hidden = true; $('app').hidden = view !== 'day'; $('head').hidden = false; if (view === 'day') load(); }
 function logout(msg) {
+  bootDone();
   pw = ''; sid = ''; setPw(''); setSid('');
   Object.keys(DAYC).forEach(k => delete DAYC[k]); loadSeq++; // 見た日の予約(お名前など)は、ログアウトしたら忘れる
   msg = String(msg || '').replace(/^パスワード:/, '');
@@ -732,7 +750,7 @@ function setView(v, loaded) {
   document.querySelectorAll('.vtabs [data-v]').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-selected', b.dataset.v === v); });
   document.body.classList.toggle('desk', v === 'desk');
   $('app').hidden = v !== 'day'; $('deskView').hidden = v !== 'desk';
-  if (v === 'desk') { if (!loaded) deskOpen().catch(e => { if (/パスワード/.test(e.message)) return logout(e.message); $('dList').innerHTML = '<p class="empty">' + esc(/不明な操作/.test(e.message) ? 'サーバー(Code.gs)の更新が必要です' : e.message) + '</p>'; }); }
+  if (v === 'desk') { if (!loaded) deskOpen().catch(e => { bootDone(); if (/パスワード/.test(e.message)) return logout(e.message); $('dList').innerHTML = '<p class="empty">' + esc(/不明な操作/.test(e.message) ? 'サーバー(Code.gs)の更新が必要です' : e.message) + '</p>'; }); }
   else if (cur) load(null, true); else load();
 }
 document.querySelectorAll('.vtabs [data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
@@ -771,6 +789,7 @@ async function drawMonth(ym, preset) {
 }
 function renderMonth(d) {
   if (d.ym !== mYm) return;
+  bootDone();
   const a = mYm.split('-').map(Number);
   if (d.ledger !== undefined) D.ledger = d.ledger;
   if (d.max) dMax = d.max;
