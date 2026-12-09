@@ -30,8 +30,10 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
 .who span{font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
 .gbtn{display:flex;justify-content:center;min-height:44px}
-.top button{min-height:34px;padding:0 14px;border:0;border-radius:99px;background:none;color:var(--sub);font-size:13px}
+.top h1,.top h1 small{white-space:nowrap}
+.top button{flex:none;white-space:nowrap;min-height:34px;padding:0 14px;border:0;border-radius:99px;background:none;color:var(--sub);font-size:13px}
 .top button:hover{background:#ebe9e4;color:var(--ink)}
+@media (max-width:480px){.top{padding-left:14px;padding-right:12px}.top button{padding:0 9px}.who span{max-width:28vw}}
 .tabs{display:flex;gap:2px;max-width:960px;margin:0 auto;padding:0 12px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;min-height:46px;padding:0 14px;border:0;background:none;font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap}
@@ -390,7 +392,7 @@ details.hcard>summary small{display:block;margin-top:2px;font-size:12.5px;line-h
 <script>try { if (sessionStorage.getItem('wash_admin_tk') && sessionStorage.getItem('wash_admin_pw')) document.documentElement.classList.add('booting'); } catch (e) {}
 setTimeout(function () { var b = document.getElementById('boot'); if (b) b.classList.add('long'); }, 2500);</script>
 <div class="head">
-<header class="top"><h1>洗車予約 <small>管理</small></h1><div class="who"><span id="whoName"></span><button id="logout" hidden>ログアウト</button></div></header>
+<header class="top"><h1>洗車予約 <small>管理</small></h1><div class="who"><span id="whoName"></span><button id="reload" hidden title="いま開いている画面のデータを読み直します">更新</button><button id="logout" hidden>ログアウト</button></div></header>
 <nav class="tabs" id="tabs" hidden>
     <button class="tab on" data-t="res">予約</button>
     <button class="tab" data-t="wait">キャンセル待ち</button>
@@ -729,7 +731,7 @@ async function apiRaw(action, data, retried) {
 /** ログイン画面に戻す */
 function showLogin(msg) {
   bootDone();
-  $('app').hidden = true; $('tabs').hidden = true; $('logout').hidden = true; $('whoName').textContent = '';
+  $('app').hidden = true; $('tabs').hidden = true; $('logout').hidden = true; $('reload').hidden = true; $('whoName').textContent = '';
   $('login').hidden = false; $('loginErr').textContent = msg || '';
   $('otpBox').hidden = true; $('tfaSetup').hidden = true;
   if (GA.enabled && !pwForm) { $('pwLogin').hidden = true; $('gLogin').hidden = false; GA.button($('gBtn')); }
@@ -740,7 +742,7 @@ $('toPw').onclick = () => { pwForm = true; $('gLogin').hidden = true; $('pwLogin
 function busy(btn, fn) { return async () => { btn.disabled = true; try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; } }; }
 
 async function enter() {
-  $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false; $('tabs').hidden = false;
+  $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false; $('reload').hidden = false; $('tabs').hidden = false;
   const t = new Date(), f = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   $('from').value = f(t); const e = new Date(t); e.setMonth(e.getMonth() + 3); $('to').value = f(e);
   try { await loadRes(); } finally { bootDone(); }
@@ -793,6 +795,20 @@ $('otpBack').onclick = () => { clearPw(); loginStep('pw'); $('loginErr').textCon
 $('tfaCopy').onclick = async () => { try { await navigator.clipboard.writeText($('tfaKey').value.replace(/\s/g, '')); $('tfaCopy').textContent = 'コピーしました'; } catch (e) { $('tfaKey').select(); } };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('lEmail').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw').focus(); });
+/** 更新: いま開いているタブのデータを読み直す */
+$('reload').onclick = busy($('reload'), async () => {
+  const t = (document.querySelector('.tab.on') || {}).dataset?.t || 'res', b = $('reload');
+  if (['hol', 'time', 'set', 'login', 'txt'].includes(t) && dirty && !confirm('保存していない変更があります。読み直すと消えます。よろしいですか?')) return;
+  b.textContent = '更新中…';
+  try {
+    if (t === 'res') await loadRes();
+    else if (t === 'wait') await loadWait();
+    else if (t === 'log') await loadLog();
+    else if (t === 'stat') await loadStats();
+    else if (t === 'help') { G = await api('adminGet'); drawHelp(); }
+    else { await reloadG(); if (t === 'hol') await loadClosed(); }
+  } finally { b.textContent = '更新'; }
+});
 $('logout').onclick = () => { clearPw(); if (GA.enabled) GA.signOut(); location.reload(); };
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
