@@ -273,6 +273,11 @@ body.desk .dnav,body.desk #print{display:none}
 .mfree{margin:10px 2px 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px;line-height:1.7}
 .lsearch{margin-top:14px;padding:12px;border-radius:12px;background:#f6f1e6}
 .lsearch .row{display:flex;gap:8px}.lsearch input{flex:1}
+.mupd{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:3px 10px;border-radius:99px;background:#fdf1dd;color:#6b4300;font-size:12px;font-style:normal;font-weight:600}
+.mupd[hidden]{display:none}
+.mupd::before{content:"";width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mspin .8s linear infinite}
+@keyframes mspin{to{transform:rotate(360deg)}}
+.mcard.busy .mgrid{opacity:.55;transition:opacity .2s}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .mgrid .wd{padding:2px 0;text-align:center;font-size:11px;font-weight:600;color:var(--sub)}
 .mgrid .wd.sun{color:#c0503c}.mgrid .wd.sat{color:#4a72b0}
@@ -356,7 +361,7 @@ setTimeout(function () { var b = document.getElementById('boot'); if (b) b.class
   <div id="deskView" hidden>
     <p class="dhint" id="dHint">パソコン: 日にちに<b>カーソルを合わせると空き時間</b>が出ます。時間を押すと、その枠を仮押さえしてお客様の入力に進みます。<br>スマホ: 日にちを押すと、空き時間が出て、そのまま予約を入れられます。</p>
     <div class="dcard mcard" id="mCard">
-      <div class="mhead"><button type="button" class="mnav" id="mPrev" aria-label="前の月">‹</button><div><b id="mLabel"></b><span id="mTotal"></span></div><button type="button" class="mnav" id="mNext" aria-label="次の月">›</button></div>
+      <div class="mhead"><button type="button" class="mnav" id="mPrev" aria-label="前の月">‹</button><div><b id="mLabel"></b><span id="mTotal"></span><em class="mupd" id="mUpd" role="status" hidden>更新中…</em></div><button type="button" class="mnav" id="mNext" aria-label="次の月">›</button></div>
       <div class="mgrid" id="mGrid"></div>
       <div class="mlegend"><span><i style="background:#fff"></i>予約なし</span><span><i style="background:#fdf6c3"></i>8割未満</span><span><i style="background:#fdd9a8"></i>8割以上</span><span><i style="background:#f6c9c1"></i>満席</span><span><i style="background:#cfcdc8"></i>休業日</span></div>
       <div class="mtip" id="mTip" hidden></div>
@@ -930,6 +935,9 @@ const saveMonth = ym => { try { if (D && MC[ym] && D.today && ym === topYm()) lo
 const prefetchMonth = ym => { if (MC[ym]) return; api({ action: 'deskMonth', ym }).then(d => { if (!MC[ym]) MC[ym] = d; }).catch(() => {}); };
 const topYm = () => ymAdd(D.today.slice(0, 7), 2); // 最初に出す月: 今月の2か月後
 const ymAdd = (ym, n) => { const a = ym.split('-').map(Number), t = new Date(a[0], a[1] - 1 + n, 1); return t.getFullYear() + '-' + pad(t.getMonth() + 1); };
+/* カレンダーを覚えていた内容で先に出し、最新を読んでいる間は「更新中…」を出す */
+let mBusyN = 0;
+const mBusy = on => { mBusyN = Math.max(0, mBusyN + (on ? 1 : -1)); $('mUpd').hidden = !mBusyN; $('mCard').classList.toggle('busy', !!mBusyN); };
 async function drawMonth(ym, preset) {
   mYm = ym || mYm || topYm();
   const want = mYm, a = want.split('-').map(Number);
@@ -937,7 +945,8 @@ async function drawMonth(ym, preset) {
   if (preset) MC[want] = preset;
   if (MC[want]) renderMonth(MC[want]); else $('mTotal').textContent = '読み込み中…';
   if (!preset) {
-    let d; try { d = await (MC[want] ? api({ action: 'deskMonth', ym: want }) : dcall('deskMonth', { ym: want })); } catch (e) { if (!MC[want]) $('mCard').hidden = true; return; } // 古いサーバー
+    const cached = !!MC[want]; if (cached) mBusy(true);
+    let d; try { d = await (cached ? api({ action: 'deskMonth', ym: want }) : dcall('deskMonth', { ym: want })); } catch (e) { if (!MC[want]) $('mCard').hidden = true; return; } finally { if (cached) mBusy(false); } // 古いサーバー
     MC[want] = d; if (mYm === want) renderMonth(d);
   }
   saveMonth(want); prefetchMonth(ymAdd(want, 1)); prefetchMonth(ymAdd(want, -1));
@@ -1000,9 +1009,10 @@ async function deskOpen() {
   if (!D) {
     let c = null; try { c = JSON.parse(localStorage.getItem(MC_KEY) || 'null'); } catch (e) {}
     if (c && c.init && c.month && c.month.ym) { D = c.init; MC[c.month.ym] = c.month; mYm = c.month.ym; $('mLabel').textContent = (+mYm.slice(0, 4)) + '年' + (+mYm.slice(5)) + '月'; renderMonth(c.month); $('dList').innerHTML = '<p class="empty">読み込み中…</p>'; }
-    let b = null;
+    let b = null; const cached = !!(c && c.init && c.month && c.month.ym); if (cached) mBusy(true);
     try { b = await (c ? api({ action: 'deskBoot' }) : dcall('deskBoot')); }
-    catch (e) { if (!/不明な操作/.test(e.message)) { if (c) D = null; throw e; } } // 古いサーバーのときは、これまでどおり順に読む
+    catch (e) { if (!/不明な操作/.test(e.message)) { if (c) D = null; throw e; } }
+    finally { if (cached) mBusy(false); } // 古いサーバーのときは、これまでどおり順に読む
     if (b) {
       D = b.init; showWho(D.me); mYm = '';
       if (!$('dFrom').value) { $('dFrom').value = D.today; const t = toD(D.today); t.setMonth(t.getMonth() + 3); $('dTo').value = fmt(t); }
