@@ -186,7 +186,23 @@ textarea:focus,input:focus{background:#fff;box-shadow:0 0 0 1.5px var(--ink);out
 .mon-h b{font-size:16px;letter-spacing:.06em}
 .st{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;font-weight:600;vertical-align:1px}
 .st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.st.ok{color:#2f8f63}.st.no{color:#d47a12}
+.st.ok{color:#2f8f63}.st.no{color:#d47a12}.st.hed{color:#2f6fd0}
+.mon-h .mbtns{display:flex;gap:6px;flex:none}
+.mon-sub{margin:-6px 2px 12px;font-size:12px;line-height:1.6;color:var(--sub)}
+.mon-sub b{font-size:12px;letter-spacing:0;color:inherit}
+.mon-sub.ok{color:#2f8f63}.mon-sub.hed{color:#2f6fd0}.mon-sub.no{color:#b06410}.mon-sub.saving{color:var(--sub)}
+.mon.st-ok{box-shadow:0 0 0 1px var(--line),inset 4px 0 0 #2f8f63}
+.mon.st-no{box-shadow:0 0 0 1px var(--line),inset 4px 0 0 #e0891c}
+.mon.st-hed{box-shadow:0 0 0 2px #2f6fd0;background:#f6f9ff}
+.mon.st-ok .mcal .dd,.mon.st-ok .mcal .wd{cursor:not-allowed}
+.mon.st-ok .mcal .dd:hover{background:var(--soft)}.mon.st-ok .mcal .dd.cl:hover{background:var(--ink)}.mon.st-ok .mcal .wd:hover{background:none;color:var(--mute)}
+.dd.chg{position:relative;outline:2px dashed #2f6fd0;outline-offset:-2px}
+.dd.chg::after{content:"変";position:absolute;top:-5px;right:-4px;width:15px;height:15px;border-radius:50%;background:#2f6fd0;color:#fff;font-size:9px;font-weight:700;line-height:15px;text-align:center}
+.mon-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 0;flex-wrap:wrap}
+.mon-ft .lnk{border:0;background:none;padding:4px 0;font:inherit;font-size:12px;color:var(--sub);text-decoration:underline;cursor:pointer}
+.mlock{margin:10px 2px 0;padding:8px 12px;border-radius:10px;background:#eef4ff;color:#2f6fd0;font-size:12.5px;line-height:1.6}
+.mchip i.hed::before{background:#2f6fd0}
+.btn.blue{background:#2f6fd0;color:#fff}
 .mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .mcal .wd{height:30px;border:0;border-radius:8px;background:none;font-size:11.5px;font-weight:600;color:var(--mute)}
 .mcal .wd:hover{background:var(--soft);color:var(--ink)}
@@ -614,7 +630,7 @@ setTimeout(function () { var b = document.getElementById('boot'); if (b) b.class
       <div id="clList"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="clSend" disabled>選んだお客様に送って取り消す</button></div>
     </section>
-    <p class="note hint">月を選んで日付をタップするとお休み/営業が切り替わります(自動保存)。曜日名をタップすると、その月の同じ曜日をまとめて切り替えます。お休みがない月も「この月を確定」を押してください。先1年ぶんまで設定でき、今月〜3か月先が未確定のあいだは毎日管理者メールにお知らせが届きます。</p>
+    <p class="note hint">月を選んで日付をタップするとお休み/営業が切り替わります(自動保存)。曜日名をタップすると、その月の同じ曜日をまとめて切り替えます。お休みがない月も「この月を確定」を押してください。<b>確定した月を直すときは「編集する」</b>を押し、直したら「変更を反映する」を押します(押すまでは、お客様の画面は前のままです)。先1年ぶんまで設定でき、今月〜3か月先が未確定のあいだは毎日管理者メールにお知らせが届きます。</p>
     <div class="months" id="holMonths" role="tablist" aria-label="月を選ぶ"></div>
     <div id="holCal"></div>
     <section class="card pad" id="stopCard" hidden style="margin-top:24px">
@@ -658,7 +674,7 @@ setTimeout(function () { var b = document.getElementById('boot'); if (b) b.class
 
 <div class="loader" id="loader" role="status" aria-live="polite"><i aria-hidden="true"></i><div>読み込み中…<small>通信に数秒かかることがあります。そのままお待ちください。</small></div></div>
 <script src="texts.js?v=20261206-1"></script>
-<script src="manual.js?v=20261209-3"></script>
+<script src="manual.js?v=20261212-1"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="ledger.js?v=20261204-1"></script>
@@ -798,7 +814,7 @@ $('lEmail').addEventListener('keydown', e => { if (e.key === 'Enter') $('pw').fo
 /** 更新: いま開いているタブのデータを読み直す */
 $('reload').onclick = busy($('reload'), async () => {
   const t = (document.querySelector('.tab.on') || {}).dataset?.t || 'res', b = $('reload');
-  if (['hol', 'time', 'set', 'login', 'txt'].includes(t) && dirty && !confirm('保存していない変更があります。読み直すと消えます。よろしいですか?')) return;
+  if (['hol', 'time', 'set', 'login', 'txt'].includes(t) && (dirty || Object.keys(holEdit).length) && !confirm('保存していない変更があります。読み直すと消えます。よろしいですか?')) return;
   b.textContent = '更新中…';
   try {
     if (t === 'res') await loadRes();
@@ -967,7 +983,7 @@ async function loadWait() {
 /* 設定・休業日・文章(同じデータ G を使う) */
 let dirty = false;
 async function ensureG() { if (!G) G = await api('adminGet'); return G; }
-async function reloadG() { G = await api('adminGet'); dirty = false; drawAll(); }
+async function reloadG() { G = await api('adminGet'); dirty = false; holEdit = {}; drawAll(); }
 const GROUPS = [
   ['台数・時間', [['同時洗車台数', 'number'], ['1日の上限台数', 'number'], ['開始', 'time'], ['最終開始(普通)', 'time'], ['最終開始(大型)', 'time'], ['昼休憩開始', 'time'], ['昼休憩終了', 'time'], ['洗車分(普通)', 'number'], ['洗車分(大型)', 'number'], ['刻み分', 'number']]],
   ['予約ルール', [['先行月数', 'number'], ['先行日数', 'number'], ['解禁時刻', 'time'], ['予約の回数制限', 'select', ['洗車が終わるまで1件', '月1回', 'なし']], ['最短日数', 'number'], ['当日の受付締め切り', 'time'], ['キャンセル締め切り(時間前)', 'number'], ['無断キャンセルの上限', 'number'], ['案内の期限(2週間以上先)', 'number'], ['案内の期限(2週間以内)', 'number'], ['案内の期限(3日以内)', 'number'], ['保留時間(分)', 'number']]],
@@ -1715,6 +1731,14 @@ $('stopClear').onclick = busy($('stopClear'), async () => {
   await saveStop(''); alert('受付を再開しました');
 });
 $('stopTxt').onclick = () => { document.querySelector('.tab[data-t="txt"]').click(); };
+/* 休業日の月の状態: 未確定(タップで自動保存) / 確定済み(鍵がかかっている) / 編集中(まだ反映していない) / 変更を反映済み */
+let holEdit = {}; // 編集中の月 → 編集前の休業日(この月の分)
+addEventListener('beforeunload', e => { if (Object.keys(holEdit).some(k => holChanged(k).length)) { e.preventDefault(); e.returnValue = ''; } });
+let holSaveSt = {}; // 未確定の月の保存の状態 ym → 'saving' | 'HH:MM'
+const HOL_DONE_KEY = 'wash_hol_applied';
+const holDone = () => { try { return JSON.parse(localStorage.getItem(HOL_DONE_KEY) || '{}'); } catch (e) { return {}; } };
+const holNow = () => { const t = new Date(); return (t.getMonth() + 1) + '/' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()); };
+const holChanged = ym => { const e = holEdit[ym]; if (!e) return []; const a = new Set(e.map(h => h.date)), b = new Set(G.holidays.filter(h => h.date.slice(0, 7) === ym).map(h => h.date)); return [...new Set([...a, ...b])].filter(d => a.has(d) !== b.has(d)).sort(); };
 function drawHol() {
   drawStop();
   const need = G.need, un = need.filter(m => !G.confirmed.includes(m));
@@ -1723,22 +1747,55 @@ function drawHol() {
   const closed = new Set(G.holidays.map(h => h.date)), list = holMonths();
   if (!list.includes(holYm)) holYm = un.find(m => list.includes(m)) || list[0];
   const cnt = ym => G.holidays.filter(h => h.date.slice(0, 7) === ym).length;
-  $('holMonths').innerHTML = list.map(ym => { const a = ym.split('-'), ok = G.confirmed.includes(ym); return `<button class="mchip ${ym === holYm ? 'on' : ''}" role="tab" aria-selected="${ym === holYm}" data-ym="${ym}"><small>${a[0]}</small><b>${+a[1]}月</b><i class="${ok ? 'ok' : ''}">休${cnt(ym)}</i></button>`; }).join('');
+  $('holMonths').innerHTML = list.map(ym => { const a = ym.split('-'), ok = G.confirmed.includes(ym); return `<button class="mchip ${ym === holYm ? 'on' : ''}" role="tab" aria-selected="${ym === holYm}" data-ym="${ym}"><small>${a[0]}</small><b>${+a[1]}月</b><i class="${holEdit[ym] ? 'hed' : ok ? 'ok' : ''}">${holEdit[ym] ? '編集中' : '休' + cnt(ym)}</i></button>`; }).join('');
   $('holMonths').querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { holYm = b.dataset.ym; drawHol(); });
   const on = $('holMonths').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const idx = list.indexOf(holYm);
   $('holCal').innerHTML = list.slice(idx, idx + 2).map(ym => {
     const a = ym.split('-').map(Number), first = new Date(a[0], a[1] - 1, 1).getDay(), last = new Date(a[0], a[1], 0).getDate(), ok = G.confirmed.includes(ym);
-    let h = `<div class="card mon"><div class="mon-h"><div><b>${ymJa(ym)}</b><span class="st ${ok ? 'ok' : 'no'}">${ok ? '確定済み' : '未確定'}</span></div><button class="btn ${ok ? 'sub' : ''} sm" data-cf="${ym}">${ok ? '確定を取り消す' : 'この月を確定'}</button></div><div class="mcal">`;
+    const ed = !!holEdit[ym], chg = holChanged(ym), chgSet = new Set(chg), done = holDone()[ym], ss = holSaveSt[ym];
+    const st = ed ? 'hed' : ok ? 'ok' : 'no';
+    const label = ed ? '編集中' : ok ? (done ? '確定済み(変更を反映済み)' : '確定済み') : '未確定';
+    const btns = ed ? `<button class="btn sub sm" data-hx="${ym}">やめる</button><button class="btn blue sm" data-ha="${ym}" ${chg.length ? '' : 'disabled'}>変更を反映する</button>`
+      : ok ? `<button class="btn sub sm" data-he="${ym}">編集する</button>` : `<button class="btn sm" data-cf="${ym}">この月を確定</button>`;
+    const sub = ed ? (chg.length ? `変更 <b>${chg.length}日</b>(${chg.map(d => +d.slice(8) + '日').join('・')}) ・ <b>まだ反映されていません</b>。「変更を反映する」を押すとお客様の画面に出ます。` : '日にちを押して直してください。直すまで、いまの内容のままです。')
+      : ok ? (done ? `✓ ${esc(done)} に変更を反映しました。お客様の画面も最新です。` : '✓ お客様の画面に反映されています。直すときは「編集する」を押します。')
+      : ss === 'saving' ? '保存中…' : ss ? `✓ ${esc(ss)} 自動で保存しました(お客様の画面に反映済み)。お休みを選び終えたら「この月を確定」を押します。` : '日にちを押すと、その場で自動保存されます。お休みを選び終えたら「この月を確定」を押します。';
+    let h = `<div class="card mon st-${st}" data-mon="${ym}"><div class="mon-h"><div><b>${ymJa(ym)}</b><span class="st ${st}">${label}</span></div><div class="mbtns">${btns}</div></div><p class="mon-sub ${ss === 'saving' && !ok ? 'saving' : st}">${sub}</p><div class="mcal">`;
     h += WD.map((w, i) => `<button class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}" data-wk="${ym}|${i}" title="${w}曜日をまとめて切り替え" aria-label="${ymJa(ym)}の${w}曜日をまとめて切り替え">${w}</button>`).join('');
     for (let i = 0; i < first; i++) h += '<div></div>';
-    for (let d = 1; d <= last; d++) { const ds = ym + '-' + pad(d); h += `<button class="dd ${closed.has(ds) ? 'cl' : ''} ${ds < G.today ? 'past' : ''}" data-d="${ds}" aria-pressed="${closed.has(ds)}" aria-label="${ds}">${d}</button>`; }
-    h += '</div></div>';
+    for (let d = 1; d <= last; d++) { const ds = ym + '-' + pad(d); h += `<button class="dd ${closed.has(ds) ? 'cl' : ''} ${ds < G.today ? 'past' : ''} ${chgSet.has(ds) ? 'chg' : ''}" data-d="${ds}" aria-pressed="${closed.has(ds)}" aria-label="${ds}">${d}</button>`; }
+    h += '</div>';
+    if (ok && !ed) h += `<p class="mlock" data-lock="${ym}" hidden>確定済みの月です。直すときは、上の「<b>編集する</b>」を押してください。</p>`;
+    if (ed) h += `<div class="mon-ft"><span class="note" style="margin:0">青い点線の日が、変えた日です。</span><button type="button" class="lnk" data-uc="${ym}">確定を取り消して未確定に戻す</button></div>`;
+    h += '</div>';
     return h;
   }).join('');
-  $('holCal').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { toggleDays([b.dataset.d]); });
+  const locked = ym => G.confirmed.includes(ym) && !holEdit[ym];
+  const lockMsg = ym => { const m = $('holCal').querySelector(`[data-lock="${ym}"]`); if (m) { m.hidden = false; clearTimeout(m._t); m._t = setTimeout(() => { m.hidden = true; }, 4000); } const e = $('holCal').querySelector(`[data-he="${ym}"]`); if (e) e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 400, iterations: 2 }); };
+  $('holCal').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const ym = b.dataset.d.slice(0, 7); if (locked(ym)) return lockMsg(ym); toggleDays([b.dataset.d]); });
+  $('holCal').querySelectorAll('[data-he]').forEach(b => b.onclick = () => { const ym = b.dataset.he; holEdit[ym] = G.holidays.filter(h => h.date.slice(0, 7) === ym).map(h => Object.assign({}, h)); drawHol(); });
+  $('holCal').querySelectorAll('[data-hx]').forEach(b => b.onclick = () => {
+    const ym = b.dataset.hx, n = holChanged(ym).length;
+    if (n && !confirm(n + '日分の変更を取り消して、編集前に戻しますか?')) return;
+    G.holidays = G.holidays.filter(h => h.date.slice(0, 7) !== ym).concat(holEdit[ym]); delete holEdit[ym]; drawHol();
+  });
+  $('holCal').querySelectorAll('[data-ha]').forEach(b => b.onclick = busy(b, async () => {
+    const ym = b.dataset.ha; b.textContent = '反映中…';
+    const keep = holEdit[ym]; delete holEdit[ym];
+    try { await saveHol(); } catch (e) { holEdit[ym] = keep; drawHol(); throw e; }
+    try { const o = holDone(); o[ym] = holNow(); localStorage.setItem(HOL_DONE_KEY, JSON.stringify(o)); } catch (e) {}
+    drawHol();
+  }));
+  $('holCal').querySelectorAll('[data-uc]').forEach(b => b.onclick = busy(b, async () => {
+    const ym = b.dataset.uc, n = holChanged(ym).length;
+    if (!confirm(ymJa(ym) + 'の確定を取り消して、未確定に戻しますか?' + (n ? '\n変えた ' + n + '日分は、このまま保存されます。' : '') + '\n(未確定の月は、日にちを押すとその場で保存されます)')) return;
+    delete holEdit[ym]; G.confirmed = G.confirmed.filter(m => m !== ym);
+    try { const o = holDone(); delete o[ym]; localStorage.setItem(HOL_DONE_KEY, JSON.stringify(o)); } catch (e) {}
+    await saveHol();
+  }));
   $('holCal').querySelectorAll('[data-wk]').forEach(b => b.onclick = () => {
-    const [ym, w] = b.dataset.wk.split('|'), a = ym.split('-').map(Number), days = [];
+    const [ym, w] = b.dataset.wk.split('|'); if (locked(ym)) return lockMsg(ym); const a = ym.split('-').map(Number), days = [];
     for (let d = 1; d <= new Date(a[0], a[1], 0).getDate(); d++) { const ds = ym + '-' + pad(d); if (ds >= G.today && new Date(a[0], a[1] - 1, d).getDay() === +w) days.push(ds); }
     toggleDays(days);
   });
@@ -1746,6 +1803,7 @@ function drawHol() {
     const ym = b.dataset.cf;
     const confirming = !G.confirmed.includes(ym);
     G.confirmed = confirming ? G.confirmed.concat(ym) : G.confirmed.filter(m => m !== ym);
+    try { const o = holDone(); delete o[ym]; localStorage.setItem(HOL_DONE_KEY, JSON.stringify(o)); } catch (e) {}
     await saveHol();
     // 受付停止日のある月を確定したら、受付を再開するか聞く(休業日を入れても、停止は自動では外れない)
     const stop = String((sv('受付停止日') || {}).v || '');
@@ -1757,14 +1815,21 @@ function toggleDays(days) {
   const set = new Set(G.holidays.map(h => h.date)), allClosed = days.every(d => set.has(d));
   if (allClosed) G.holidays = G.holidays.filter(h => !days.includes(h.date));
   else days.forEach(d => { if (!set.has(d)) G.holidays.push({ date: d, note: '' }); });
-  dirty = true; drawHol(); saveHolSoon();
+  const ym = days[0] && days[0].slice(0, 7);
+  if (ym && holEdit[ym]) { drawHol(); return; } // 編集中の月は「変更を反映する」まで保存しない
+  dirty = true; if (ym) holSaveSt[ym] = 'saving'; drawHol(); saveHolSoon();
 }
 /* 休業日はタップのたびに自動で保存する */
 let ht;
 function saveHolSoon() { clearTimeout(ht); ht = setTimeout(() => saveHol().catch(e => alert(e.message)), 700); }
 async function saveHol() {
   clearTimeout(ht);
-  await api('adminSave', { holidays: G.holidays, confirmed: G.confirmed });
+  // 編集中の月は、反映するまで編集前の内容で保存する
+  const eds = Object.keys(holEdit), hol = G.holidays.filter(h => !eds.includes(h.date.slice(0, 7))).concat(...eds.map(k => holEdit[k]));
+  const pend = Object.keys(holSaveSt).filter(k => holSaveSt[k] === 'saving');
+  try { await api('adminSave', { holidays: hol, confirmed: G.confirmed }); }
+  catch (e) { pend.forEach(k => delete holSaveSt[k]); drawHol(); throw e; }
+  const t = holNow(); pend.forEach(k => holSaveSt[k] = t);
   drawHol(); dot(); loadClosed(true);
 }
 
